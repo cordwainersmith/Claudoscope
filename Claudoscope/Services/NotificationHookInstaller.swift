@@ -112,7 +112,9 @@ actor NotificationHookInstaller {
         await gate(true)
         defer { Task { await gate(false) } }
 
-        if !FileManager.default.fileExists(atPath: hookScriptURL.path) {
+        // Rewrite a missing or outdated bridge so script changes ship with app updates.
+        let current = try? String(contentsOf: hookScriptURL, encoding: .utf8)
+        if current != Self.hookScript(spoolDirPath: spoolDir.path) {
             try? ensureSpoolDir()
             try? writeHookScript()
         }
@@ -142,16 +144,24 @@ actor NotificationHookInstaller {
 
     /// Dumb, jq-free bridge: forwards the hook JSON (stdin) to the spool as a
     /// single atomically-renamed file. Permissive so it can never break a
-    /// session; self-heals the spool dir with `mkdir -p`.
+    /// session; self-heals the spool dir with `mkdir -p`. Inside a Herdr pane
+    /// (`HC_TERMINAL_ID` set) it wraps the payload as
+    /// `{"herdr_terminal": id, "hook": payload}` so a tap can jump to that pane.
     static func hookScript(spoolDirPath: String) -> String {
         """
         #!/usr/bin/env bash
         # Claudoscope notification bridge (managed by Claudoscope; do not edit).
-        # Forwards the Claude Code Notification hook payload to the app spool.
+        # Forwards the Claude Code hook payload to the app spool, tagged with the
+        # Herdr pane when run inside one.
         dir="\(spoolDirPath)"
         mkdir -p "$dir" 2>/dev/null
         f="$dir/$(date +%s)-$$-$RANDOM"
-        cat > "$f.json.tmp" 2>/dev/null
+        herdr=$(printf '%s' "${HC_TERMINAL_ID:-}" | tr -cd 'A-Za-z0-9/._-')
+        if [ -n "$herdr" ]; then
+          { printf '{"herdr_terminal":"%s","hook":' "$herdr"; cat; printf '}'; } > "$f.json.tmp" 2>/dev/null
+        else
+          cat > "$f.json.tmp" 2>/dev/null
+        fi
         mv -f "$f.json.tmp" "$f.json" 2>/dev/null
         exit 0
         """

@@ -51,6 +51,20 @@ final class SessionNotificationEngineTests: XCTestCase {
         XCTAssertEqual(e?.hookEventName, "Notification")
     }
 
+    func testParseSpoolPayloadHerdrWrapper() {
+        let data = Data(#"{"herdr_terminal":"t3","hook":{"session_id":"s1","hook_event_name":"Stop","cwd":"/tmp/p"}}"#.utf8)
+        let e = SessionNotificationEngine.parseSpoolPayload(data)
+        XCTAssertEqual(e?.sessionId, "s1")
+        XCTAssertEqual(e?.hookEventName, "Stop")
+        XCTAssertEqual(e?.cwd, "/tmp/p")
+        XCTAssertEqual(e?.herdrTerminal, "t3")
+    }
+
+    func testParseSpoolPayloadPlainHasNoHerdrTerminal() {
+        let data = Data(#"{"session_id":"s1","herdr_terminal":"t3"}"#.utf8)
+        XCTAssertNil(SessionNotificationEngine.parseSpoolPayload(data)?.herdrTerminal)
+    }
+
     func testParseSpoolPayloadStopEvent() {
         // A Stop payload carries hook_event_name but no notification_type/message.
         let data = Data(#"{"session_id":"s1","hook_event_name":"Stop","cwd":"/tmp/p"}"#.utf8)

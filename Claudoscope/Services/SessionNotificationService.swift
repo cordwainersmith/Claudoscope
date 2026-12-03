@@ -147,7 +147,8 @@ final class SessionNotificationService {
                 title: "Claude is ready",
                 subtitle: label,
                 body: "Your turn.",
-                focusNeedle: folder
+                focusNeedle: folder,
+                herdrTerminal: event.herdrTerminal
             )
         } else {
             // Notification hook: fire on real blocks, drop the passive idle prompt.
@@ -162,7 +163,8 @@ final class SessionNotificationService {
                 title: "Claude needs you",
                 subtitle: label,
                 body: event.message ?? "Waiting for your input.",
-                focusNeedle: folder
+                focusNeedle: folder,
+                herdrTerminal: event.herdrTerminal
             )
         }
     }
@@ -177,7 +179,16 @@ final class SessionNotificationService {
            let projectId = userInfo["projectId"] as? String, !projectId.isEmpty {
             Task { @MainActor in self.onSelectSession?(projectId, sessionId) }
         }
-        guard let needle = userInfo["focusNeedle"] as? String, !needle.isEmpty else { return }
+        let needle = (userInfo["focusNeedle"] as? String) ?? ""
+        // A Herdr session jumps straight to its pane; if that fails (pane gone,
+        // Herdr not running) fall back to the terminal-title match.
+        if let terminal = userInfo["herdrTerminal"] as? String, !terminal.isEmpty {
+            HerdrFocuser.focus(terminal: terminal) { focused in
+                if !focused, !needle.isEmpty { TerminalFocuser.focus(matchingTitle: needle) }
+            }
+            return
+        }
+        guard !needle.isEmpty else { return }
         TerminalFocuser.focus(matchingTitle: needle)
     }
 
@@ -202,7 +213,7 @@ final class SessionNotificationService {
         return true
     }
 
-    private func postNotification(kind: Kind, sessionId: String, projectId: String?, title: String, subtitle: String?, body: String, focusNeedle: String) {
+    private func postNotification(kind: Kind, sessionId: String, projectId: String?, title: String, subtitle: String?, body: String, focusNeedle: String, herdrTerminal: String?) {
         guard let center = notificationCenter else { return }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -213,6 +224,7 @@ final class SessionNotificationService {
         // and selects the session in the dashboard when it is open.
         var userInfo: [String: Any] = ["focusNeedle": focusNeedle, "sessionId": sessionId]
         if let projectId { userInfo["projectId"] = projectId }
+        if let herdrTerminal { userInfo["herdrTerminal"] = herdrTerminal }
         content.userInfo = userInfo
         // Stable identifier: a repeat for the same (kind, session) replaces the
         // existing banner in Notification Center rather than stacking.

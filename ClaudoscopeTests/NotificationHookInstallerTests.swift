@@ -249,4 +249,43 @@ final class NotificationHookInstallerTests: XCTestCase {
             .filter { $0.lastPathComponent.hasSuffix(".tmp") }
         XCTAssertTrue(tmpFiles.isEmpty, "atomic rename must leave no .tmp file")
     }
+
+    func testGeneratedHookScriptTagsHerdrPane() async throws {
+        try await installer.install()
+        let scriptURL = tempDir.appendingPathComponent("hooks/claudoscope-notify.sh")
+        let spool = tempDir.appendingPathComponent(".claudoscope-events")
+
+        let payload = #"{"session_id":"abc","hook_event_name":"Stop"}"#
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/bash")
+        proc.arguments = [scriptURL.path]
+        proc.environment = ["HC_TERMINAL_ID": "t7;rm -rf", "PATH": "/usr/bin:/bin"]
+        let stdin = Pipe()
+        proc.standardInput = stdin
+        try proc.run()
+        stdin.fileHandleForWriting.write(Data(payload.utf8))
+        try stdin.fileHandleForWriting.close()
+        proc.waitUntilExit()
+
+        let jsonFiles = try FileManager.default
+            .contentsOfDirectory(at: spool, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        XCTAssertEqual(jsonFiles.count, 1)
+        let event = SessionNotificationEngine.parseSpoolPayload(try Data(contentsOf: jsonFiles[0]))
+        XCTAssertEqual(event?.sessionId, "abc")
+        XCTAssertEqual(event?.hookEventName, "Stop")
+        XCTAssertEqual(event?.herdrTerminal, "t7rm-rf", "unsafe characters are stripped")
+    }
+
+    func testEnsureHooksRewritesOutdatedScript() async throws {
+        try await installer.install()
+        let scriptURL = tempDir.appendingPathComponent("hooks/claudoscope-notify.sh")
+        try "#!/usr/bin/env bash\nexit 0\n".write(to: scriptURL, atomically: true, encoding: .utf8)
+
+        await installer.ensureHooks()
+
+        let script = try String(contentsOf: scriptURL, encoding: .utf8)
+        let spool = tempDir.appendingPathComponent(".claudoscope-events").path
+        XCTAssertEqual(script, NotificationHookInstaller.hookScript(spoolDirPath: spool))
+    }
 }
