@@ -141,11 +141,11 @@ actor CoworkService {
                 isSubagent: false,
                 dailyContributions: s.dailyContributions,
                 isCowork: true,
-                // Everything below is pass-through. Only id, projectId, title,
-                // isSubagent and isCowork are intentionally overridden; any
-                // other field left off here is silently lost for Cowork
-                // sessions, which is how hookRunStats went missing.
-                // CoworkSummaryTests guards this.
+                // Everything below is pass-through except sessionName. Only id,
+                // projectId, title, isSubagent, isCowork and sessionName are
+                // intentionally overridden; any other field left off here is
+                // silently lost for Cowork sessions, which is how hookRunStats
+                // went missing. CoworkSummaryTests guards this.
                 agentId: s.agentId,
                 spawnedAgentIds: s.spawnedAgentIds,
                 worktreeName: s.worktreeName,
@@ -166,7 +166,11 @@ actor CoworkService {
                 changedFileCount: s.changedFileCount,
                 continuedInSessionId: s.continuedInSessionId,
                 continuedFromSessionId: s.continuedFromSessionId,
-                modelFallbacks: s.modelFallbacks
+                modelFallbacks: s.modelFallbacks,
+                // The Cowork metadata title, so the card and the inspector
+                // agree. Unlike `title` there is no fallback to the process
+                // name: an untitled session leads with "Cowork".
+                sessionName: session.title.flatMap { $0.isEmpty ? nil : $0 }
             )
             return (parsed, summary)
         } catch {
