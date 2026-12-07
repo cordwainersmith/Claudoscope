@@ -177,6 +177,16 @@ struct FleetAgent: Identifiable, Sendable, Equatable {
         summary.isCowork ? "Cowork" : decodeProjectName(summary.projectId)
     }
 
+    /// What a card leads with: the live registry name, else the name stored in
+    /// the transcript (so sessions without a registry entry, such as a session
+    /// run under another CLAUDE_CONFIG_DIR, still show theirs). Nil when the
+    /// session has no name; cards then lead with the project.
+    var sessionName: String? {
+        if let displayName { return displayName }
+        guard let name = summary.sessionName, !name.isEmpty else { return nil }
+        return name
+    }
+
     var branchLabel: String? {
         summary.worktreeBranch ?? summary.worktreeName ?? summary.gitBranch
     }

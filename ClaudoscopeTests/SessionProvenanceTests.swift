@@ -84,6 +84,24 @@ final class SessionProvenanceTests: XCTestCase {
         XCTAssertEqual(s.title, "fix-login-button")
     }
 
+    // MARK: - Session name
+
+    func testSessionNameFollowsTitlePrecedence() async throws {
+        let renamed = "{\"type\":\"custom-title\",\"customTitle\":\"my name for it\",\"sessionId\":\"sess-1\"}"
+        let generated = try await parse([assistant, aiTitle])
+        let chosen = try await parse([assistant, aiTitle, renamed])
+        XCTAssertEqual(generated.sessionName, "fix-login-button")
+        XCTAssertEqual(chosen.sessionName, "my name for it")
+    }
+
+    /// The slug and the first prompt make a title but not a name.
+    func testSessionNameIsNilWithoutRenameOrAiTitle() async throws {
+        let prompt = "{\"type\":\"user\",\"uuid\":\"u0\",\"sessionId\":\"sess-1\",\"slug\":\"some-slug\",\"timestamp\":\"2026-08-05T11:59:00.000Z\",\"message\":{\"role\":\"user\",\"content\":\"hello there\"}}"
+        let s = try await parse([prompt, assistant])
+        XCTAssertNil(s.sessionName)
+        XCTAssertFalse(s.title.isEmpty)
+    }
+
     // MARK: - Regression
 
     /// Provenance records carry no usage, so they must not shift billing or counts.

@@ -166,7 +166,8 @@ actor CoworkService {
                 changedFileCount: s.changedFileCount,
                 continuedInSessionId: s.continuedInSessionId,
                 continuedFromSessionId: s.continuedFromSessionId,
-                modelFallbacks: s.modelFallbacks
+                modelFallbacks: s.modelFallbacks,
+                sessionName: s.sessionName
             )
             return (parsed, summary)
         } catch {

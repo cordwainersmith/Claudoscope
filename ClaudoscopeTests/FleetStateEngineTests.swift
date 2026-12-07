@@ -9,8 +9,8 @@ final class FleetStateEngineTests: XCTestCase {
     private func summary(id: String = "s1", last: String = "2026-09-23T12:00:00.000Z",
                          hasError: Bool = false, isSubagent: Bool = false,
                          bypass: Bool? = nil, kind: String? = nil, cowork: Bool = false,
-                         project: String = "-Users-x-proj") -> SessionSummary {
-        SessionSummary(
+                         project: String = "-Users-x-proj", sessionName: String? = nil) -> SessionSummary {
+        var s = SessionSummary(
             id: id, projectId: project, slug: nil, title: id,
             firstTimestamp: last, lastTimestamp: last, messageCount: 1, primaryModel: nil,
             totalInputTokens: 0, totalOutputTokens: 0, totalCacheReadTokens: 0,
@@ -20,6 +20,8 @@ final class FleetStateEngineTests: XCTestCase {
             observability: .empty, isSubagent: isSubagent, dailyContributions: [],
             isCowork: cowork, sessionKind: kind, everBypassedPermissions: bypass
         )
+        s.sessionName = sessionName
+        return s
     }
 
     private func registry(sessionId: String = "s1", status: String, statusAt: Date? = nil,
@@ -342,6 +344,21 @@ final class FleetStateEngineTests: XCTestCase {
         XCTAssertNil(agent(registry(status: "idle", name: "", nameSource: "auto"))?.displayName)
         XCTAssertNil(agent(registry(status: "idle", name: "proj-9b", nameSource: "derived"))?.displayName)
         XCTAssertNil(agent(nil)?.displayName)
+    }
+
+    func testSessionNamePrefersRegistryThenTranscript() {
+        func agent(_ s: SessionSummary, _ r: RegistryEntry?) -> FleetAgent? {
+            FleetStateEngine.buildAgents(sessions: [s], registry: r.map { [$0] } ?? [], hookEvents: [:],
+                                         now: now, activeThreshold: threshold, recentWindow: window).first
+        }
+        let named = summary(sessionName: "Fix the gauge")
+        XCTAssertEqual(agent(named, registry(status: "idle", name: "gauge-work", nameSource: "auto"))?.sessionName, "gauge-work")
+        // No registry entry (process gone, or another config dir): the transcript name.
+        XCTAssertEqual(agent(named, nil)?.sessionName, "Fix the gauge")
+        // A derived registry name is skipped in favour of the transcript name.
+        XCTAssertEqual(agent(named, registry(status: "idle", name: "proj-9b", nameSource: "derived"))?.sessionName, "Fix the gauge")
+        XCTAssertNil(agent(summary(), nil)?.sessionName)
+        XCTAssertNil(agent(summary(sessionName: ""), nil)?.sessionName)
     }
 
     // MARK: grouping

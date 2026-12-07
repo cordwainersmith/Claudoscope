@@ -653,13 +653,13 @@ private struct InFlightTile: View {
                     }
 
                     HStack(spacing: 8) {
-                        Text(agent.projectName)
+                        Text(agent.sessionName ?? agent.projectName)
                             .font(Tower.ui(18, .semibold))
                             .foregroundStyle(Tower.text)
                             .lineLimit(1)
                             .layoutPriority(1)
-                        if let name = agent.displayName {
-                            NameTag(name: name)
+                        if agent.sessionName != nil {
+                            ProjectTag(agent: agent)
                         }
                     }
 
@@ -730,13 +730,13 @@ private struct LandedRow: View {
                     .tracking(1)
                     .foregroundStyle(Tower.color(agent.state).opacity(0.8))
                     .frame(width: 64, alignment: .leading)
-                Text(agent.projectName)
+                Text(agent.sessionName ?? agent.projectName)
                     .font(Tower.ui(12, .semibold))
                     .foregroundStyle(Tower.dim)
                     .frame(width: 160, alignment: .leading)
                     .lineLimit(1)
-                if let name = agent.displayName {
-                    NameTag(name: name)
+                if agent.sessionName != nil {
+                    ProjectTag(agent: agent)
                 }
                 if let reason = agent.failureReason {
                     Text(reason)
@@ -1041,10 +1041,11 @@ private struct AgentMeta: View {
     var body: some View {
         HStack(spacing: 10) {
             if showsProject {
-                Text(agent.projectName)
+                Text(agent.sessionName ?? agent.projectName)
                     .foregroundStyle(Tower.text.opacity(0.8))
-                if let name = agent.displayName {
-                    NameTag(name: name)
+                    .layoutPriority(1)
+                if agent.sessionName != nil {
+                    ProjectTag(agent: agent)
                 }
             }
             if let branch = agent.branchLabel {
@@ -1061,19 +1062,20 @@ private struct AgentMeta: View {
     }
 }
 
-/// Claude Code's session name, next to the project.
-private struct NameTag: View {
-    let name: String
+/// The project folder, next to a session that leads with its own name.
+private struct ProjectTag: View {
+    let agent: FleetAgent
 
     var body: some View {
-        Text(name)
+        Text(agent.projectName)
             .font(Tower.mono(9, .semibold))
             .foregroundStyle(Tower.dim)
             .lineLimit(1)
+            .truncationMode(.head)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Tower.line))
-            .help("Session name")
+            .help(agent.projectName)
     }
 }
 
