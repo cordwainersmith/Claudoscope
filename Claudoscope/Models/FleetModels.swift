@@ -177,14 +177,35 @@ struct FleetAgent: Identifiable, Sendable, Equatable {
         summary.isCowork ? "Cowork" : decodeProjectName(summary.projectId)
     }
 
-    /// What a card leads with: the live registry name, else the name stored in
-    /// the transcript (so sessions without a registry entry, such as a session
-    /// run under another CLAUDE_CONFIG_DIR, still show theirs). Nil when the
-    /// session has no name; cards then lead with the project.
+    /// What a card leads with: the name stored in the transcript, else the live
+    /// registry name. The transcript comes first because it outlives the
+    /// process: a card keeps its name when it moves from Working to Landed, and
+    /// sessions without a registry entry (such as one run under another
+    /// CLAUDE_CONFIG_DIR) still show theirs. Nil when the session has no name;
+    /// cards then lead with the project.
     var sessionName: String? {
-        if let displayName { return displayName }
-        guard let name = summary.sessionName, !name.isEmpty else { return nil }
-        return name
+        if let name = summary.sessionName, !name.isEmpty { return name }
+        return displayName
+    }
+
+    /// A card that leads with `sessionName` carries the project as a tag,
+    /// unless the name already reads as the project.
+    var showsProjectTag: Bool {
+        guard let sessionName else { return false }
+        return sessionName.caseInsensitiveCompare(projectName) != .orderedSame
+    }
+
+    /// The project tag's text: the tail of the folder name, so the tag stays
+    /// short enough not to crowd out the session name.
+    var projectTagLabel: String {
+        Self.projectTagLabel(projectName)
+    }
+
+    static let projectTagMaxCharacters = 24
+
+    static func projectTagLabel(_ project: String) -> String {
+        guard project.count > projectTagMaxCharacters else { return project }
+        return "…" + project.suffix(projectTagMaxCharacters - 1)
     }
 
     var branchLabel: String? {

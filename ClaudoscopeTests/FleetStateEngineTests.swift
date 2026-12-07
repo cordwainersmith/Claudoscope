@@ -346,19 +346,41 @@ final class FleetStateEngineTests: XCTestCase {
         XCTAssertNil(agent(nil)?.displayName)
     }
 
-    func testSessionNamePrefersRegistryThenTranscript() {
+    func testSessionNamePrefersTranscriptThenRegistry() {
         func agent(_ s: SessionSummary, _ r: RegistryEntry?) -> FleetAgent? {
             FleetStateEngine.buildAgents(sessions: [s], registry: r.map { [$0] } ?? [], hookEvents: [:],
                                          now: now, activeThreshold: threshold, recentWindow: window).first
         }
         let named = summary(sessionName: "Fix the gauge")
-        XCTAssertEqual(agent(named, registry(status: "idle", name: "gauge-work", nameSource: "auto"))?.sessionName, "gauge-work")
-        // No registry entry (process gone, or another config dir): the transcript name.
+        let autoSlug = registry(status: "idle", name: "gauge-work", nameSource: "auto")
+        // The transcript name wins while live, so the card keeps it after the process exits.
+        XCTAssertEqual(agent(named, autoSlug)?.sessionName, "Fix the gauge")
         XCTAssertEqual(agent(named, nil)?.sessionName, "Fix the gauge")
-        // A derived registry name is skipped in favour of the transcript name.
-        XCTAssertEqual(agent(named, registry(status: "idle", name: "proj-9b", nameSource: "derived"))?.sessionName, "Fix the gauge")
+        // No transcript name: the live registry name, unless it is derived.
+        XCTAssertEqual(agent(summary(), autoSlug)?.sessionName, "gauge-work")
+        XCTAssertEqual(agent(summary(sessionName: ""), autoSlug)?.sessionName, "gauge-work")
+        XCTAssertNil(agent(summary(), registry(status: "idle", name: "proj-9b", nameSource: "derived"))?.sessionName)
         XCTAssertNil(agent(summary(), nil)?.sessionName)
-        XCTAssertNil(agent(summary(sessionName: ""), nil)?.sessionName)
+    }
+
+    func testProjectTagLabelKeepsTheTail() {
+        let exact = String(repeating: "a", count: FleetAgent.projectTagMaxCharacters)
+        XCTAssertEqual(FleetAgent.projectTagLabel(exact), exact)
+        XCTAssertEqual(FleetAgent.projectTagLabel("Home-Obsidian-Memory"), "Home-Obsidian-Memory")
+        let long = "Home-Work-Repositories-GitHub-Personal-Home-Assistant"
+        let label = FleetAgent.projectTagLabel(long)
+        XCTAssertEqual(label.count, FleetAgent.projectTagMaxCharacters)
+        XCTAssertEqual(label, "…Personal-Home-Assistant")
+    }
+
+    func testProjectTagHiddenWhenNameIsTheProject() {
+        func agent(_ s: SessionSummary) -> FleetAgent? {
+            FleetStateEngine.buildAgents(sessions: [s], registry: [], hookEvents: [:],
+                                         now: now, activeThreshold: threshold, recentWindow: window).first
+        }
+        XCTAssertEqual(agent(summary(sessionName: "Fix the gauge"))?.showsProjectTag, true)
+        XCTAssertEqual(agent(summary(sessionName: "PROJ"))?.showsProjectTag, false)
+        XCTAssertEqual(agent(summary())?.showsProjectTag, false)
     }
 
     // MARK: grouping

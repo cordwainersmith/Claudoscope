@@ -141,6 +141,19 @@ final class CoworkSummaryTests: XCTestCase {
         XCTAssertFalse(summary.isSubagent)
     }
 
+    /// The Fleet card leads with sessionName, the inspector with title: both
+    /// come from Cowork metadata, even when the transcript carries an ai-title.
+    func testCoworkSessionNameComesFromMetadata() async throws {
+        let aiTitle = #"{"type":"ai-title","aiTitle":"transcript-name","session_id":"inner-cli"}"#
+        let titled = try makeSession(id: "local_n1", title: "Quarterly Report", transcriptLines: twoDayLines + [aiTitle])
+        let untitled = try makeSession(id: "local_n2", title: nil, transcriptLines: twoDayLines + [aiTitle])
+
+        let titledData = await service.loadSessionData(for: titled, pricingTable: table)
+        let untitledData = await service.loadSessionData(for: untitled, pricingTable: table)
+        XCTAssertEqual(try XCTUnwrap(titledData).summary.sessionName, "Quarterly Report")
+        XCTAssertNil(try XCTUnwrap(untitledData).summary.sessionName)
+    }
+
     func testNoTranscriptReturnsNil() async throws {
         let session = try makeSession(id: "local_s4", title: nil, transcriptLines: nil)
         let data = await service.loadSessionData(for: session, pricingTable: table)
@@ -196,7 +209,8 @@ final class CoworkSummaryTests: XCTestCase {
             """
             SessionSummary gained or lost a stored property. Forward it in \
             CoworkService.loadSessionData (everything except id, projectId, \
-            title, isSubagent and isCowork is pass-through), then update this \
+            title, isSubagent, isCowork and sessionName is pass-through), then \
+            update this \
             count. Skipping the forward silently drops the field for every \
             Cowork session.
             """
