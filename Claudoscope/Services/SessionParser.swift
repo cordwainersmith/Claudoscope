@@ -91,7 +91,8 @@ actor SessionParser {
     ///     permission decisions.
     /// 17: permission-stats keys fall back to the reasonCode prefix; REPL
     ///     (Code Mode) code as a lite tool target.
-    static let parserVersion: Int = 17
+    /// 18: sessionName (rename or ai-title, no slug / first-prompt fallback).
+    static let parserVersion: Int = 18
 
     /// Request-log records (`api-request`, `api-request-shape`,
     /// `api-request-blob`, Claude Code 2.1.300+) describe what was sent to the
@@ -1407,7 +1408,8 @@ actor SessionParser {
             continuedFromSessionId: continuedFromSessionId,
             modelFallbacks: fallbackCounts.isEmpty
                 ? nil
-                : fallbackCounts.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.requested < $1.requested }
+                : fallbackCounts.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.requested < $1.requested },
+            sessionName: recordTitle ?? customTitle ?? aiTitle
         )
     }
 

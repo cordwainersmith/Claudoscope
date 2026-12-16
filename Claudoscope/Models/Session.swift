@@ -164,6 +164,11 @@ struct SessionSummary: Identifiable, Sendable, Codable, Equatable {
     /// client asked for (`requestedModel`), e.g. the automatic retry on another
     /// model after a flagged message. Nil when there were none.
     var modelFallbacks: [ModelFallback]? = nil
+    /// The name the session goes by: a `/rename` or Claude Code's generated
+    /// `ai-title`. Unlike `title` it never falls back to the slug or the first
+    /// prompt, so it is nil when the session has no name. Nil for blobs cached
+    /// before parserVersion 18.
+    var sessionName: String? = nil
 
     init(
         id: String,
@@ -209,7 +214,8 @@ struct SessionSummary: Identifiable, Sendable, Codable, Equatable {
         changedFileCount: Int? = nil,
         continuedInSessionId: String? = nil,
         continuedFromSessionId: String? = nil,
-        modelFallbacks: [ModelFallback]? = nil
+        modelFallbacks: [ModelFallback]? = nil,
+        sessionName: String? = nil
     ) {
         self.id = id
         self.projectId = projectId
@@ -255,6 +261,7 @@ struct SessionSummary: Identifiable, Sendable, Codable, Equatable {
         self.continuedInSessionId = continuedInSessionId
         self.continuedFromSessionId = continuedFromSessionId
         self.modelFallbacks = modelFallbacks
+        self.sessionName = sessionName
     }
 }
 

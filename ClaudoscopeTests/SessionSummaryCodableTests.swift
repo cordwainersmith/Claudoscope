@@ -85,7 +85,8 @@ final class SessionSummaryCodableTests: XCTestCase {
             lastPermissionMode: "plan",
             gitBranch: "feature/fleet",
             blockedActionCount: 3,
-            changedFileCount: 7
+            changedFileCount: 7,
+            sessionName: "Add SQLite cache"
         )
 
         XCTAssertEqual(try roundTrip(summary), summary)
@@ -113,6 +114,25 @@ final class SessionSummaryCodableTests: XCTestCase {
         XCTAssertNil(decoded.everBypassedPermissions)
         XCTAssertNil(decoded.lastPermissionMode)
         XCTAssertNil(decoded.gitBranch)
+        XCTAssertEqual(decoded, summary)
+    }
+
+    /// Blobs written before parserVersion 18 have no sessionName key; they must
+    /// decode to nil rather than throw.
+    func testLegacyBlobWithoutSessionNameDecodes() throws {
+        let summary = SessionSummary(
+            id: "sess-legacy-v17", projectId: "p", slug: nil, title: "t",
+            firstTimestamp: "", lastTimestamp: "", messageCount: 0, primaryModel: nil,
+            totalInputTokens: 0, totalOutputTokens: 0, totalCacheReadTokens: 0,
+            totalCacheCreationTokens: 0, totalCacheCreation5mTokens: 0,
+            totalCacheCreation1hTokens: 0, compactionCount: 0, estimatedCost: 0,
+            hasError: false, modelBreakdown: [], toolCallCount: 0,
+            observability: .empty, isSubagent: false, dailyContributions: []
+        )
+        let json = try XCTUnwrap(String(data: JSONEncoder().encode(summary), encoding: .utf8))
+        XCTAssertFalse(json.contains("sessionName"))
+        let decoded = try JSONDecoder().decode(SessionSummary.self, from: Data(json.utf8))
+        XCTAssertNil(decoded.sessionName)
         XCTAssertEqual(decoded, summary)
     }
 
