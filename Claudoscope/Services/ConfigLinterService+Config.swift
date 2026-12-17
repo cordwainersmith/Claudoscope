@@ -396,7 +396,7 @@ extension ConfigLinterService {
             checkId: .CFG032,
             filePath: enabler.url.path,
             message: "\(enabler.display) enables the sandbox and no settings file sets sandbox.autoAllowBashIfSandboxed. Since Claude Code 2.1.325 sandboxed Bash follows the normal permission flow, so commands that ran without prompts now ask.",
-            fix: "Set sandbox.autoAllowBashIfSandboxed to true to keep running sandboxed commands without prompts, or to false to accept the prompts.",
+            fix: "Set sandbox.autoAllowBashIfSandboxed to true to keep running sandboxed commands without prompts, or to false to accept the prompts. In auto mode it has no effect since Claude Code 2.1.345: the safety check judges sandboxed commands like any other.",
             displayPath: enabler.display
         )]
     }

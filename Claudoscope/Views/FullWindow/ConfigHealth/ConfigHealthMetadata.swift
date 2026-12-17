@@ -377,7 +377,7 @@ let ruleMetadata: [LintCheckId: RuleMetadata] = [
     ),
     .CFG032: RuleMetadata(
         displayName: "Sandboxed Bash now asks for permission",
-        hint: "Since 2.1.325 sandboxed Bash commands follow the normal permission flow, so commands that used to run without a prompt now ask. Set sandbox.autoAllowBashIfSandboxed to true to keep the old behavior, or to false to confirm the new one."
+        hint: "Since 2.1.325 sandboxed Bash commands follow the normal permission flow, so commands that used to run without a prompt now ask. Set sandbox.autoAllowBashIfSandboxed to true to keep the old behavior, or to false to confirm the new one. In auto mode the setting no longer applies since 2.1.345: the safety check judges sandboxed commands like any other."
     ),
     .CFG033: RuleMetadata(
         displayName: "Wildcard in a Bash rule's variable value",
