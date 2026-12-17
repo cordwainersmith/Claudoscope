@@ -164,6 +164,8 @@ struct SandboxConfig: Sendable {
     var allowAppleEvents: Bool = false            // sandbox.allowAppleEvents (CC 2.1.181)
     var allowNestedUserNamespaces: Bool = false   // sandbox.allowNestedUserNamespaces (CC 2.1.305)
     var autoAllowBashIfSandboxed: Bool? = nil     // sandbox.autoAllowBashIfSandboxed (CC 2.1.325)
+    var credentialsPreset: String? = nil          // sandbox.credentials.preset (CC 2.1.341)
+    var allowNewRepositories: Bool = false        // sandbox.allowNewRepositories (CC 2.1.346)
     var filesystemDisabled: Bool = false          // sandbox.filesystem.disabled (CC 2.1.216)
     var strictAllowlist: Bool = false             // sandbox.network.strictAllowlist (CC 2.1.219)
     var tlsTerminate: Bool = false                // sandbox.network.tlsTerminate

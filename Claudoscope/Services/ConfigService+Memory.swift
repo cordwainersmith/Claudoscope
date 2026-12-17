@@ -120,6 +120,8 @@ extension ConfigService {
                 allowAppleEvents: allowAppleEvents,
                 allowNestedUserNamespaces: sandboxDict["allowNestedUserNamespaces"] as? Bool ?? false,
                 autoAllowBashIfSandboxed: sandboxDict["autoAllowBashIfSandboxed"] as? Bool,
+                credentialsPreset: (sandboxDict["credentials"] as? [String: Any])?["preset"] as? String,
+                allowNewRepositories: sandboxDict["allowNewRepositories"] as? Bool ?? false,
                 filesystemDisabled: filesystemDisabled,
                 strictAllowlist: network?["strictAllowlist"] as? Bool ?? false,
                 tlsTerminate: network?["tlsTerminate"] as? Bool ?? false,

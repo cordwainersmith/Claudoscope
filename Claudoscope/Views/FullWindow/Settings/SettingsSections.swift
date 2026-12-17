@@ -300,8 +300,11 @@ extension SettingsMainPanelView {
         let allowAppleEvents = sandbox?.allowAppleEvents ?? false
         let allowNestedNamespaces = sandbox?.allowNestedUserNamespaces ?? false
         let autoAllowSandboxedBash = sandbox?.autoAllowBashIfSandboxed == true
+        let credentialsExposed = sandbox?.credentialsPreset == "none"
+        let allowNewRepositories = sandbox?.allowNewRepositories ?? false
         let isDefault = !yolo && !hasUnsandboxed && !weakerSandbox && !hasDeniedDomains && !allowAppleEvents
             && !allowNestedNamespaces && !hasCredentialProtection && !autoAllowSandboxedBash
+            && !credentialsExposed && !allowNewRepositories
 
         settingsSection(id: "security", icon: "lock.shield", title: "Security") {
             VStack(alignment: .leading, spacing: 8) {
@@ -392,6 +395,28 @@ extension SettingsMainPanelView {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.system(size: 11))
                         Text("Nested user namespaces allowed: sandboxed commands can get around file protections")
+                            .font(.system(size: 12))
+                    }
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 12)
+                }
+
+                if credentialsExposed {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 11))
+                        Text("Credential hiding off: sandboxed commands can read SSH keys, cloud logins and Claude Code's sign-in tokens")
+                            .font(.system(size: 12))
+                    }
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 12)
+                }
+
+                if allowNewRepositories {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 11))
+                        Text("Sandboxed commands can clone or create git repositories in the project")
                             .font(.system(size: 12))
                     }
                     .foregroundStyle(.yellow)
