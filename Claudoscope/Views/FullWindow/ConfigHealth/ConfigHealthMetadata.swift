@@ -461,7 +461,11 @@ let ruleMetadata: [LintCheckId: RuleMetadata] = [
     ),
     .HOOK006: RuleMetadata(
         displayName: "Guard hook fails open",
-        hint: "A PreToolUse or PermissionRequest hook that cannot start, times out or exits unexpectedly lets the tool call through. Since 2.1.295, \"onFailure\": \"block\" on a command or http hook blocks the call instead. Add it to hooks that enforce policy."
+        hint: "A PreToolUse or PermissionRequest hook that cannot start, times out or exits unexpectedly lets the tool call through. Since 2.1.295, \"onFailure\": \"block\" on a command or http hook blocks the call instead, and since 2.1.328 on an mcp_tool hook too. Add it to hooks that enforce policy."
+    ),
+    .HOOK007: RuleMetadata(
+        displayName: "Hook matcher never matches",
+        hint: "Interrupt hooks match the interrupt source (user, session or system) and PreSkillShellCommand hooks match the tool that runs the command (Bash or PowerShell). A matcher naming anything else never fires."
     ),
     .PLG001: RuleMetadata(
         displayName: "Unsatisfied plugin dependency",

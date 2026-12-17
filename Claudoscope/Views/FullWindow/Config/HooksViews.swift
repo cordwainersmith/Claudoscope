@@ -119,6 +119,8 @@ private struct HookEventRow: View {
         case "PreCompact": return "arrow.down.right.and.arrow.up.left"
         case "PostToolUseFailure": return "exclamationmark.triangle"
         case "FileChanged": return "doc.badge.ellipsis"
+        case "Interrupt": return "hand.raised"
+        case "PreSkillShellCommand": return "terminal"
         default: return "gearshape"
         }
     }

@@ -18,6 +18,14 @@ extension ConfigLinterService {
         "CwdChanged", "DirectoryAdded", "PreModelSwitch", "PostModelSwitch"
     ]
 
+    /// Events whose matcher picks from a fixed set of values, so an exact
+    /// matcher outside it never fires: Interrupt matches the interrupt source
+    /// (2.1.335), PreSkillShellCommand the tool that runs the command (2.1.332).
+    static let hookFixedMatcherValues: [String: [String]] = [
+        "Interrupt": ["user", "session", "system"],
+        "PreSkillShellCommand": ["Bash", "PowerShell"]
+    ]
+
     enum MatcherKind: Equatable {
         case matchAll
         case exactList([String])
@@ -68,16 +76,17 @@ extension ConfigLinterService {
         return servers
     }
 
-    /// HOOK006: a PreToolUse or PermissionRequest command/http hook without
-    /// `onFailure: "block"` lets the tool call through when it cannot start,
-    /// times out or exits unexpectedly (CC 2.1.295). One finding per source.
+    /// HOOK006: a PreToolUse or PermissionRequest command, http or mcp_tool hook
+    /// without `onFailure: "block"` lets the tool call through when it cannot
+    /// start, times out or exits unexpectedly (CC 2.1.295; mcp_tool since
+    /// 2.1.328). One finding per source.
     static func failOpenGuardHooks(_ hookGroups: [HookEventGroup]) -> [LintResult] {
         var bySource: [String: [String]] = [:]
         for group in hookGroups where group.event == "PreToolUse" || group.event == "PermissionRequest" {
             for rule in group.rules {
                 for hook in rule.hooks {
                     let type = hook.type ?? "command"
-                    guard type == "command" || type == "http", hook.onFailure != "block" else { continue }
+                    guard type == "command" || type == "http" || type == "mcp_tool", hook.onFailure != "block" else { continue }
                     let label = hook.command.isEmpty ? "\(type) hook" : hook.command
                     bySource[hookSourceDisplayPath(rule.source), default: []].append("\(group.event): \(label)")
                 }
@@ -132,6 +141,21 @@ extension ConfigLinterService {
                             filePath: path,
                             message: "PermissionRequest rule with matcher \"\(matcher)\" in \(path) has \(agentHooks) agent-type hook\(agentHooks == 1 ? "" : "s"). Claude Code does not run agent hooks on PermissionRequest.",
                             fix: "Use a command or prompt hook for PermissionRequest, or move the agent hook to another event.",
+                            displayPath: path
+                        ))
+                    }
+                }
+
+                // HOOK007: exact matcher value the event never reports.
+                if let allowed = Self.hookFixedMatcherValues[event], case .exactList(let tokens) = kind {
+                    let dead = tokens.filter { !allowed.contains($0) }
+                    if !dead.isEmpty {
+                        results.append(LintResult(
+                            severity: .warning,
+                            checkId: .HOOK007,
+                            filePath: path,
+                            message: "\(event) hook matcher \"\(matcher)\" names \(dead.map { "\"\($0)\"" }.joined(separator: ", ")), which \(event) never reports, so \(dead.count == tokens.count ? "the hook never fires" : "that part never matches").",
+                            fix: "Use \(allowed.map { "\"\($0)\"" }.joined(separator: ", ")), separated by \"|\", or \"*\" for all.",
                             displayPath: path
                         ))
                     }

@@ -58,6 +58,7 @@ enum LintCheckId: String, Sendable, CaseIterable {
     case HOOK004  // matcher set on an event that ignores matchers
     case HOOK005  // agent-type hook on PermissionRequest, not supported (CC 2.1.280)
     case HOOK006  // guard hook fails open without onFailure: "block" (CC 2.1.295)
+    case HOOK007  // Interrupt/PreSkillShellCommand matcher value the event never reports (CC 2.1.332/2.1.335)
 
     // Cross-cutting
     case XCT001  // total token estimate
