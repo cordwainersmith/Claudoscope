@@ -340,6 +340,77 @@ extension ConfigLinterService {
             ))
         }
 
+        results += sandboxLooseningResults(userSettings: settingsJSON, userPath: settingsPath)
+
+        return results
+    }
+
+    /// HRD016-HRD019: sandbox and permission keys from 2.1.341-2.1.346 that
+    /// loosen protection. The user-or-managed keys are read from both files;
+    /// the managed-only ones from managed settings alone, since Claude Code
+    /// ignores them anywhere else.
+    func sandboxLooseningResults(userSettings: [String: Any], userPath: String) -> [LintResult] {
+        let managed: [String: Any] = (try? Data(contentsOf: managedSettingsURL))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        let managedPath = managedSettingsURL.path
+        let scopes: [(settings: [String: Any], path: String, display: String)] = [
+            (userSettings, userPath, "settings.json"),
+            (managed, managedPath, "managed-settings.json")
+        ]
+        var results: [LintResult] = []
+
+        for scope in scopes {
+            let sandbox = scope.settings["sandbox"] as? [String: Any]
+            // HRD016: credential hiding turned off (CC 2.1.341)
+            if (sandbox?["credentials"] as? [String: Any])?["preset"] as? String == "none" {
+                results.append(LintResult(
+                    severity: .warning,
+                    checkId: .HRD016,
+                    filePath: scope.path,
+                    message: "\(scope.display) sets sandbox.credentials.preset to \"none\", so sandboxed commands can read ~/.ssh, ~/.aws, ~/.config/gcloud and Claude Code's own sign-in tokens.",
+                    fix: "Remove the preset or set it to \"standard\", and open single locations with sandbox.filesystem.allowRead instead.",
+                    displayPath: scope.display
+                ))
+            }
+            // HRD017: sandboxed git may create repositories (CC 2.1.346)
+            if sandbox?["allowNewRepositories"] as? Bool == true {
+                results.append(LintResult(
+                    severity: .info,
+                    checkId: .HRD017,
+                    filePath: scope.path,
+                    message: "\(scope.display) sets sandbox.allowNewRepositories, which lets sandboxed commands clone or create git repositories inside the project. Claude Code documents it as weakening the sandbox.",
+                    fix: "Turn it off unless sandboxed commands need to clone into the project.",
+                    displayPath: scope.display
+                ))
+            }
+        }
+
+        // HRD018: managed sandbox, but users and repositories can still exclude commands (CC 2.1.345)
+        let managedSandbox = managed["sandbox"] as? [String: Any]
+        if managedSandbox?["enabled"] as? Bool == true,
+           managedSandbox?["allowManagedExcludedCommandsOnly"] as? Bool != true {
+            results.append(LintResult(
+                severity: .info,
+                checkId: .HRD018,
+                filePath: managedPath,
+                message: "Managed settings turn the sandbox on without sandbox.allowManagedExcludedCommandsOnly, so user and project settings can still exclude commands from the sandbox.",
+                fix: "Set sandbox.allowManagedExcludedCommandsOnly to true in managed settings so only admins can exclude commands.",
+                displayPath: "managed-settings.json"
+            ))
+        }
+
+        // HRD019: allowed sites skip a WebFetch ask rule (CC 2.1.345)
+        if (managed["permissions"] as? [String: Any])?["webFetchAllowRulesSkipAsk"] as? Bool == true {
+            results.append(LintResult(
+                severity: .info,
+                checkId: .HRD019,
+                filePath: managedPath,
+                message: "Managed settings set permissions.webFetchAllowRulesSkipAsk, so Claude fetches allowed sites without asking even where an ask rule covers WebFetch.",
+                fix: "Leave it on only if every WebFetch allow rule names a site you trust without review.",
+                displayPath: "managed-settings.json"
+            ))
+        }
+
         return results
     }
 

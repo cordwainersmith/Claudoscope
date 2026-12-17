@@ -411,6 +411,22 @@ let ruleMetadata: [LintCheckId: RuleMetadata] = [
         displayName: "Writes not confined to working directories",
         hint: "permissions.blockWritesOutsideWorkingDirectories (2.1.314) makes Write, Edit and NotebookEdit refuse paths outside the working directories in every permission mode. Without it, an approved or auto-approved edit can land anywhere on disk."
     ),
+    .HRD016: RuleMetadata(
+        displayName: "Sandbox credential hiding off",
+        hint: "Since 2.1.341 the sandbox hides SSH keys, cloud logins (AWS, Google Cloud, Azure), Vault and Terraform tokens, GnuPG and Claude Code's sign-in files from sandboxed commands. sandbox.credentials.preset \"none\" turns that off for all of them. To give one command one location, use sandbox.filesystem.allowRead instead."
+    ),
+    .HRD017: RuleMetadata(
+        displayName: "Sandboxed git can create repositories",
+        hint: "sandbox.allowNewRepositories (2.1.346, macOS) lets sandboxed commands clone or create a git repository up to two levels inside the working directory. A new repository brings its own hooks and config, which is why Claude Code documents the key as weakening the sandbox."
+    ),
+    .HRD018: RuleMetadata(
+        displayName: "Users can exclude commands from a managed sandbox",
+        hint: "With the sandbox enforced from managed settings, sandbox.allowManagedExcludedCommandsOnly (2.1.345) makes Claude Code ignore excludedCommands from user and project settings, so a repository cannot run its own commands outside the sandbox."
+    ),
+    .HRD019: RuleMetadata(
+        displayName: "WebFetch allow rules skip ask rules",
+        hint: "permissions.webFetchAllowRulesSkipAsk (2.1.345) lets Claude fetch any site an allow rule names without asking, even when an ask rule covers all other fetches. Broad allow rules then reach the network without review."
+    ),
     .RTG001: RuleMetadata(
         displayName: "Routing agent file missing",
         hint: "An agent file the routing stack installed is missing from ~/.claude/agents/. Reinstall the agent routing stack to restore it."

@@ -76,4 +76,52 @@ final class CC2134xLintTests: XCTestCase {
         ], mcpServerNames: [])
         XCTAssertTrue(results(r, .HOOK007).isEmpty)
     }
+
+    // MARK: - HRD016
+
+    func testHRD016FiresForCredentialPresetNoneInUserOrManaged() async throws {
+        var r = try await hardening(user: ["sandbox": ["credentials": ["preset": "none"]]])
+        XCTAssertEqual(results(r, .HRD016).count, 1)
+        XCTAssertEqual(results(r, .HRD016).first?.severity, .warning)
+
+        r = try await hardening(managed: ["sandbox": ["credentials": ["preset": "none"]]])
+        XCTAssertEqual(results(r, .HRD016).first?.displayPath, "managed-settings.json")
+    }
+
+    func testHRD016QuietForStandardPreset() async throws {
+        let r = try await hardening(user: ["sandbox": ["credentials": ["preset": "standard"]]])
+        XCTAssertTrue(results(r, .HRD016).isEmpty)
+    }
+
+    // MARK: - HRD017
+
+    func testHRD017FiresOnlyWhenNewRepositoriesAllowed() async throws {
+        var r = try await hardening(user: ["sandbox": ["allowNewRepositories": true]])
+        XCTAssertEqual(results(r, .HRD017).count, 1)
+        r = try await hardening(user: ["sandbox": ["allowNewRepositories": false]])
+        XCTAssertTrue(results(r, .HRD017).isEmpty)
+    }
+
+    // MARK: - HRD018
+
+    func testHRD018FiresForManagedSandboxWithoutExclusionLock() async throws {
+        var r = try await hardening(managed: ["sandbox": ["enabled": true]])
+        XCTAssertEqual(results(r, .HRD018).count, 1)
+        r = try await hardening(managed: ["sandbox": ["enabled": true, "allowManagedExcludedCommandsOnly": true]])
+        XCTAssertTrue(results(r, .HRD018).isEmpty)
+    }
+
+    func testHRD018IgnoresUserSandbox() async throws {
+        let r = try await hardening(user: ["sandbox": ["enabled": true]])
+        XCTAssertTrue(results(r, .HRD018).isEmpty)
+    }
+
+    // MARK: - HRD019
+
+    func testHRD019FiresOnlyFromManagedSettings() async throws {
+        var r = try await hardening(user: ["permissions": ["webFetchAllowRulesSkipAsk": true]])
+        XCTAssertTrue(results(r, .HRD019).isEmpty)
+        r = try await hardening(managed: ["permissions": ["webFetchAllowRulesSkipAsk": true]])
+        XCTAssertEqual(results(r, .HRD019).count, 1)
+    }
 }

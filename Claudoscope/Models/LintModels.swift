@@ -128,6 +128,10 @@ enum LintCheckId: String, Sendable, CaseIterable {
     case HRD013  // availableModels listed but not enforced
     case HRD014  // blockReadsOutsideWorkingDirectories not enabled (CC 2.1.252)
     case HRD015  // blockWritesOutsideWorkingDirectories not enabled (CC 2.1.314)
+    case HRD016  // sandbox.credentials.preset "none" exposes saved logins (CC 2.1.341)
+    case HRD017  // sandbox.allowNewRepositories weakens the sandbox (CC 2.1.346)
+    case HRD018  // managed sandbox without allowManagedExcludedCommandsOnly (CC 2.1.345)
+    case HRD019  // managed webFetchAllowRulesSkipAsk skips WebFetch ask rules (CC 2.1.345)
 
     // Agent routing stack checks
     case RTG001  // installed agent file missing
