@@ -92,7 +92,18 @@ actor SessionParser {
     /// 17: permission-stats keys fall back to the reasonCode prefix; REPL
     ///     (Code Mode) code as a lite tool target.
     /// 18: sessionName (rename or ai-title, no slug / first-prompt fallback).
-    static let parserVersion: Int = 18
+    /// 19: messageCount counts user and assistant turns only, not every
+    ///     transcript line (bookkeeping records roughly doubled it).
+    static let parserVersion: Int = 19
+
+    /// A user or assistant turn, as "N msgs" counts them. Bookkeeping records
+    /// (queue operations, modes, cost state, file-history snapshots, system
+    /// lines) and compact summaries are not messages.
+    static func isConversationMessage(_ raw: ParsedRecordRaw) -> Bool {
+        (raw.type == .user || raw.type == .assistant)
+            && raw.isCompactSummary != true
+            && raw.isVisibleInTranscriptOnly != true
+    }
 
     /// Request-log records (`api-request`, `api-request-shape`,
     /// `api-request-blob`, Claude Code 2.1.300+) describe what was sent to the
@@ -284,7 +295,6 @@ actor SessionParser {
 
         var firstTimestamp = ""
         var lastTimestamp = ""
-        var messageCount = 0
         var userMessageCount = 0
         var assistantMessageCount = 0
         var totalInputTokens = 0
@@ -368,8 +378,6 @@ actor SessionParser {
                 if firstTimestamp.isEmpty { firstTimestamp = ts }
                 lastTimestamp = ts
             }
-
-            if isOwn { messageCount += 1 }
 
             if isOwn, record.type == .user {
                 userMessageCount += 1
@@ -469,7 +477,7 @@ actor SessionParser {
         let metadata = SessionMetadata(
             firstTimestamp: firstTimestamp,
             lastTimestamp: lastTimestamp,
-            messageCount: messageCount,
+            messageCount: userMessageCount + assistantMessageCount,
             userMessageCount: userMessageCount,
             assistantMessageCount: assistantMessageCount,
             totalInputTokens: totalInputTokens,
@@ -583,7 +591,7 @@ actor SessionParser {
         let copiedFromParent = parentUUIDs ?? []
         let continuedFromSessionId = parentUUIDs == nil
             ? nil : continuationParent?.deletingPathExtension().lastPathComponent
-        var copiedRecordCount = 0
+        var conversationMessageCount = 0
         // Per-day accumulators (LOCAL day key). The lump token/cost totals and the
         // per-family modelBreakdown are derived from these after the loop.
         var dayAccs: [String: DayAcc] = [:]
@@ -684,7 +692,6 @@ actor SessionParser {
             // Before the timestamp capture: the parent's copies must not set
             // this session's start time either.
             if let uuid = raw.uuid, copiedFromParent.contains(uuid) {
-                copiedRecordCount += 1
                 continue
             }
             if let ts = raw.timestamp {
@@ -703,6 +710,9 @@ actor SessionParser {
             }
             if !isSidechain, let parentId = parentSessionId, raw.sessionId == parentId {
                 continue
+            }
+            if Self.isConversationMessage(raw) {
+                conversationMessageCount += 1
             }
             if let s = raw.slug, !s.isEmpty {
                 slug = s
@@ -1370,7 +1380,7 @@ actor SessionParser {
             title: title,
             firstTimestamp: firstTimestamp,
             lastTimestamp: lastTimestamp,
-            messageCount: lineCount - copiedRecordCount,
+            messageCount: conversationMessageCount,
             primaryModel: primaryModel,
             totalInputTokens: totalInputTokens,
             totalOutputTokens: totalOutputTokens,
