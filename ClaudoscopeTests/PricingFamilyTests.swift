@@ -743,7 +743,7 @@ extension PricingFamilyTests {
     func testManagedHaiku55OverrideCoversLongTier() {
         let managed = ManagedPricingOverride(
             multiplier: nil,
-            overrides: ["claude-haiku-5-5": ManagedRateRow(input: 0.08, output: 0.40, cacheRead: 0.008, cacheWrite: 0.10)]
+            overrides: ["claude-haiku-5-5": ManagedRateRow(rates: ManagedRates(input: 0.08, output: 0.40, cacheRead: 0.008, cacheWrite5m: 0.10, cacheWrite1h: 0.10))]
         )
         let table = PricingTables.resolvedTable(provider: .anthropic, region: .global, managed: managed)
         let exact = getModelPricing("claude-haiku-5-5", table: table, on: tierDay, promptTokens: 500_000)

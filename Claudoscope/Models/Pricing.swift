@@ -223,6 +223,9 @@ private func pricingKey(_ model: String?, on day: String) -> String {
 /// never collide with one.
 let managedExactKeyPrefix = "@id:"
 
+/// Suffix on an exact-id row holding that override's `longPrompt` rates.
+let managedLongPromptSuffix = "#long"
+
 /// `day` is the LOCAL calendar day of the message being priced, so historical
 /// cost stays fixed as dated rate windows open and close.
 ///
@@ -257,6 +260,10 @@ func getModelPricing(
     promptTokens: Int = 0
 ) -> ModelPricing {
     if let id = model?.lowercased(), let exact = table[managedExactKeyPrefix + id] {
+        if promptTokens > haiku55LongPromptThreshold,
+           let long = table[managedExactKeyPrefix + id + managedLongPromptSuffix] {
+            return long
+        }
         return exact
     }
     var key = pricingKey(model, on: day)
@@ -307,30 +314,53 @@ func webSearchFee(table: [String: ModelPricing]) -> Double {
 
 // MARK: - Managed contracted rates (Claude Code 2.1.243 `modelPricing`)
 
-/// One contracted rate row. USD per million tokens, all four required.
-/// `cacheWrite` covers both the five-minute and the one-hour cache write.
-struct ManagedRateRow: Sendable, Equatable {
+/// One set of contracted rates, USD per million tokens. `cacheWrite` covers
+/// both write tiers; since 2.1.334 `cacheWrite5m` and `cacheWrite1h` can set
+/// them separately, each falling back to `cacheWrite` when absent.
+struct ManagedRates: Sendable, Equatable {
     let input: Double
     let output: Double
     let cacheRead: Double
-    let cacheWrite: Double
+    let cacheWrite5m: Double
+    let cacheWrite1h: Double
 
     /// Claude Code validates each rate to 0...10000 and drops rows it cannot
     /// parse, keeping the rest. Mirrored here so a typo in one row does not
-    /// silently reprice everything else.
-    static func parse(_ raw: Any?) -> ManagedRateRow? {
+    /// silently reprice everything else. A tier key that is present but
+    /// invalid drops the row rather than falling back to `cacheWrite`.
+    static func parse(_ raw: Any?) -> ManagedRates? {
         guard let dict = raw as? [String: Any] else { return nil }
+        var invalid = false
         func rate(_ key: String) -> Double? {
-            guard let n = dict[key] as? NSNumber else { return nil }
-            let v = n.doubleValue
-            guard v.isFinite, v >= 0, v <= 10_000 else { return nil }
-            return v
+            guard let value = dict[key] else { return nil }
+            guard let n = value as? NSNumber, n.doubleValue.isFinite, (0...10_000).contains(n.doubleValue) else {
+                invalid = true
+                return nil
+            }
+            return n.doubleValue
         }
-        guard let input = rate("input"), let output = rate("output"),
-              let cacheRead = rate("cacheRead"), let cacheWrite = rate("cacheWrite")
-        else { return nil }
-        return ManagedRateRow(input: input, output: output,
-                              cacheRead: cacheRead, cacheWrite: cacheWrite)
+        let input = rate("input")
+        let output = rate("output")
+        let cacheRead = rate("cacheRead")
+        let cacheWrite = rate("cacheWrite")
+        let write5m = rate("cacheWrite5m") ?? cacheWrite
+        let write1h = rate("cacheWrite1h") ?? cacheWrite
+        guard !invalid, let input, let output, let cacheRead, let write5m, let write1h else { return nil }
+        return ManagedRates(input: input, output: output, cacheRead: cacheRead,
+                            cacheWrite5m: write5m, cacheWrite1h: write1h)
+    }
+}
+
+/// One contracted rate row. `longPrompt` (2.1.334, Haiku 5.5) prices requests
+/// over the long-prompt threshold; without it the row is flat across sizes.
+struct ManagedRateRow: Sendable, Equatable {
+    let rates: ManagedRates
+    var longPrompt: ManagedRates? = nil
+
+    static func parse(_ raw: Any?) -> ManagedRateRow? {
+        guard let rates = ManagedRates.parse(raw) else { return nil }
+        let long = (raw as? [String: Any])?["longPrompt"]
+        return ManagedRateRow(rates: rates, longPrompt: ManagedRates.parse(long))
     }
 }
 
@@ -342,7 +372,8 @@ struct ManagedRateRow: Sendable, Equatable {
 /// nowhere else.
 struct ManagedPricingOverride: Sendable, Equatable {
     /// Scales every computed cost, whether or not an `overrides` row covers the
-    /// model. Valid in (0, 1]; nil when absent or out of range.
+    /// model. Valid in (0, 10]: below 1 a discount, above 1 a markup; nil when
+    /// absent or out of range.
     let multiplier: Double?
     /// Keyed by model id exactly as written, lowercased.
     let overrides: [String: ManagedRateRow]
@@ -359,7 +390,7 @@ struct ManagedPricingOverride: Sendable, Equatable {
         var multiplier: Double? = nil
         if let n = block["multiplier"] as? NSNumber {
             let v = n.doubleValue
-            if v.isFinite, v > 0, v <= 1 { multiplier = v }
+            if v.isFinite, v > 0, v <= 10 { multiplier = v }
         }
 
         var rows: [String: ManagedRateRow] = [:]
@@ -395,17 +426,22 @@ extension PricingTables {
         // web searches.
         let fee = webSearchFee(table: table)
 
-        for (modelId, row) in managed.overrides {
-            let priced = ModelPricing(
-                input: row.input,
-                output: row.output,
-                cacheRead: row.cacheRead,
-                cacheCreation5m: row.cacheWrite,
-                cacheCreation1h: row.cacheWrite,
+        func pricing(_ rates: ManagedRates) -> ModelPricing {
+            ModelPricing(
+                input: rates.input,
+                output: rates.output,
+                cacheRead: rates.cacheRead,
+                cacheCreation5m: rates.cacheWrite5m,
+                cacheCreation1h: rates.cacheWrite1h,
                 webSearchRequestFee: fee,
                 isUnknown: false,
                 isManagedOverride: true
             )
+        }
+
+        for (modelId, row) in managed.overrides {
+            let priced = pricing(row.rates)
+            let longPriced = row.longPrompt.map(pricing)
             table[managedExactKeyPrefix + modelId] = priced
             // Only widen to the family row for an id the pricing engine
             // actually recognizes. A key that resolves to "unknown" would
@@ -413,10 +449,14 @@ extension PricingTables {
             // model, silently repricing them and defeating the unpriced-model
             // notice in Analytics. Such a key applies to itself alone.
             let family = rateKey(for: modelId)
+            if let longPriced, promptTieredKeys[family] != nil {
+                table[managedExactKeyPrefix + modelId + managedLongPromptSuffix] = longPriced
+            }
             if looksLikeBuiltInModelId(modelId), family != getModelFamily(nil) {
                 table[family] = priced
-                // A contracted rate is flat, so it covers the long-prompt tier too.
-                if let long = promptTieredKeys[family] { table[long] = priced }
+                // Without its own longPrompt rates a contracted row is flat, so
+                // it covers the long-prompt tier too.
+                if let long = promptTieredKeys[family] { table[long] = longPriced ?? priced }
             }
         }
 

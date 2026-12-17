@@ -27,7 +27,7 @@ final class ManagedModelPricingTests: XCTestCase {
         ]))
         XCTAssertEqual(m.multiplier, 0.85)
         XCTAssertEqual(m.overrides["claude-sonnet-4-6"],
-                       ManagedRateRow(input: 2.4, output: 12, cacheRead: 0.24, cacheWrite: 3))
+                       ManagedRateRow(rates: ManagedRates(input: 2.4, output: 12, cacheRead: 0.24, cacheWrite5m: 3, cacheWrite1h: 3)))
     }
 
     func testAbsentKeyIsEmpty() {
@@ -51,7 +51,7 @@ final class ManagedModelPricingTests: XCTestCase {
     }
 
     func testMultiplierOutsideRangeIsDropped() {
-        for bad in [0, -0.5, 1.5, 2] {
+        for bad in [0, -0.5, 10.5, 20] {
             let m = ManagedPricingOverride.parse(managedSettings: settings(["multiplier": bad]))
             XCTAssertNil(m.multiplier, "multiplier \(bad) must be rejected")
         }
@@ -298,5 +298,69 @@ final class ManagedModelPricingTests: XCTestCase {
             key(.none),
             "anthropic|global|" + PricingTables.tableHash(PricingTables.anthropic)
         )
+    }
+
+    // MARK: - Per-tier and long-prompt keys (2.1.334)
+
+    /// A row written only with the per-tier keys used to fail the required
+    /// `cacheWrite` check and be dropped, silently billing list price.
+    func testPerTierKeysWithoutCacheWriteAreParsed() {
+        let m = ManagedPricingOverride.parse(managedSettings: settings([
+            "overrides": ["claude-sonnet-4-6": [
+                "input": 2.4, "output": 12, "cacheRead": 0.24, "cacheWrite5m": 3, "cacheWrite1h": 4.8,
+            ]],
+        ]))
+        let t = PricingTables.resolvedTable(provider: .anthropic, region: .global, managed: m)
+        let p = getModelPricing("claude-sonnet-4-6", table: t, on: anyDay)
+        XCTAssertEqual(p.cacheCreation5m, 3, accuracy: 1e-9)
+        XCTAssertEqual(p.cacheCreation1h, 4.8, accuracy: 1e-9)
+        XCTAssertTrue(p.isManagedOverride)
+    }
+
+    func testPerTierKeyOverridesCacheWriteAndMissingTierFallsBack() {
+        let m = ManagedPricingOverride.parse(managedSettings: settings([
+            "overrides": ["claude-sonnet-4-6": [
+                "input": 2.4, "output": 12, "cacheRead": 0.24, "cacheWrite": 3, "cacheWrite1h": 4.8,
+            ]],
+        ]))
+        let rates = m.overrides["claude-sonnet-4-6"]?.rates
+        XCTAssertEqual(rates?.cacheWrite5m, 3)
+        XCTAssertEqual(rates?.cacheWrite1h, 4.8)
+    }
+
+    func testRowWithNoWriteRateForATierIsDropped() {
+        let m = ManagedPricingOverride.parse(managedSettings: settings([
+            "overrides": ["claude-sonnet-4-6": ["input": 2.4, "output": 12, "cacheRead": 0.24, "cacheWrite5m": 3]],
+        ]))
+        XCTAssertTrue(m.overrides.isEmpty)
+    }
+
+    func testInvalidPerTierKeyDropsTheRow() {
+        let m = ManagedPricingOverride.parse(managedSettings: settings([
+            "overrides": ["claude-sonnet-4-6": [
+                "input": 2.4, "output": 12, "cacheRead": 0.24, "cacheWrite": 3, "cacheWrite1h": -1,
+            ]],
+        ]))
+        XCTAssertTrue(m.overrides.isEmpty)
+    }
+
+    func testHaikuLongPromptRatesApplyPastTheThreshold() {
+        let m = ManagedPricingOverride.parse(managedSettings: settings([
+            "overrides": ["claude-haiku-5-5": [
+                "input": 0.08, "output": 0.40, "cacheRead": 0.008, "cacheWrite": 0.10,
+                "longPrompt": ["input": 0.40, "output": 2.0, "cacheRead": 0.04, "cacheWrite": 0.50],
+            ]],
+        ]))
+        let t = PricingTables.resolvedTable(provider: .anthropic, region: .global, managed: m)
+        XCTAssertEqual(getModelPricing("claude-haiku-5-5", table: t, on: anyDay, promptTokens: 50_000).input, 0.08, accuracy: 1e-9)
+        XCTAssertEqual(getModelPricing("claude-haiku-5-5", table: t, on: anyDay, promptTokens: 150_000).input, 0.40, accuracy: 1e-9)
+        let dated = getModelPricing("claude-haiku-5-5-20261001", table: t, on: anyDay, promptTokens: 150_000)
+        XCTAssertEqual(dated.input, 0.40, accuracy: 1e-9)
+        XCTAssertTrue(dated.isManagedOverride)
+    }
+
+    func testMarkupMultiplierIsAccepted() {
+        XCTAssertEqual(ManagedPricingOverride.parse(managedSettings: settings(["multiplier": 1.2])).multiplier, 1.2)
+        XCTAssertEqual(ManagedPricingOverride.parse(managedSettings: settings(["multiplier": 10])).multiplier, 10)
     }
 }
