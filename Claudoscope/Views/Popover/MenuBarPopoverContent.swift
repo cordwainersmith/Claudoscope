@@ -285,12 +285,14 @@ struct UpdateMenuButton: View {
     @Binding var showUpToDate: Bool
     @State private var isHovered = false
     @State private var checkTask: Task<Void, Never>?
+    @State private var showCheckFailed = false
 
     var body: some View {
         Button {
             checkTask?.cancel()
             checkTask = Task {
                 showUpToDate = false
+                showCheckFailed = false
                 updateService.clearSkippedVersion()
                 await updateService.checkForUpdates()
                 if Task.isCancelled { return }
@@ -304,6 +306,10 @@ struct UpdateMenuButton: View {
                     } catch {
                         showUpToDate = false
                     }
+                } else {
+                    showCheckFailed = true
+                    try? await Task.sleep(nanoseconds: 5_000_000_000)
+                    if !Task.isCancelled { showCheckFailed = false }
                 }
             }
         } label: {
@@ -311,9 +317,9 @@ struct UpdateMenuButton: View {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(Typography.body)
                     .frame(width: 16)
-                Text(showUpToDate ? "You're up to date!" : "Check for Updates...")
+                Text(showUpToDate ? "You're up to date!" : showCheckFailed ? "Couldn't check, try again later" : "Check for Updates...")
                     .font(Typography.body)
-                    .foregroundStyle(showUpToDate ? .green : .primary)
+                    .foregroundStyle(showUpToDate ? .green : showCheckFailed ? .orange : .primary)
                 Spacer()
                 if updateService.isChecking {
                     ProgressView()
@@ -341,7 +347,10 @@ struct UpdateMenuButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .onAppear { showUpToDate = false }
+        .onAppear {
+            showUpToDate = false
+            showCheckFailed = false
+        }
         .onDisappear {
             checkTask?.cancel()
             checkTask = nil

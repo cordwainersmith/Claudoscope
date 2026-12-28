@@ -18,6 +18,7 @@ final class UpdateService {
     private let logger = Logger(subsystem: "com.cordwainersmith.Claudoscope", category: "Update")
     private var checkTimer: Timer?
     private var downloadingTask: Task<Void, Never>?
+    private let session: URLSession
 
     private static let repoOwner = "cordwainersmith"
     private static let repoName = "Claudoscope"
@@ -67,7 +68,8 @@ final class UpdateService {
         UserDefaults.standard.removeObject(forKey: Self.skippedVersionKey)
     }
 
-    init() {
+    init(session: URLSession = .shared) {
+        self.session = session
         // Default to auto-check enabled
         if UserDefaults.standard.object(forKey: Self.autoCheckKey) == nil {
             UserDefaults.standard.set(true, forKey: Self.autoCheckKey)
@@ -110,33 +112,9 @@ final class UpdateService {
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastCheckKey)
         }
 
-        let urlString = "https://api.github.com/repos/\(Self.repoOwner)/\(Self.repoName)/releases/latest"
-        guard let url = URL(string: urlString) else {
-            logger.error("Invalid API URL: \(urlString)")
-            error = "Invalid API URL"
-            return
-        }
-
         do {
-            var request = URLRequest(url: url)
-            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-
-            let (data, response) = try await URLSession.shared.data(for: request)
-
-            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-                logger.error("GitHub API error, status code: \(statusCode)")
-                error = "GitHub API returned an error"
-                return
-            }
-
-            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let tagName = json["tag_name"] as? String else {
-                logger.error("Unexpected response format from GitHub API")
-                error = "Unexpected response format"
-                return
-            }
-
+            let release = try await fetchLatestRelease()
+            let tagName = release.tagName
             let remoteVersion = tagName.hasPrefix("v") ? String(tagName.dropFirst()) : tagName
 
             guard isNewerVersion(remoteVersion, than: currentVersion) else {
@@ -150,12 +128,10 @@ final class UpdateService {
             // Build download URL through the Worker for tracking
             let downloadURL = URL(string: "https://dl.claudoscope.com/v\(remoteVersion)/Claudoscope.dmg?type=update")!
 
-            let releaseNotes = json["body"] as? String
-
             let info = UpdateInfo(
                 version: remoteVersion,
                 downloadURL: downloadURL,
-                releaseNotes: releaseNotes
+                releaseNotes: release.notes
             )
 
             if remoteVersion == skippedVersion {
@@ -173,6 +149,65 @@ final class UpdateService {
             logger.error("Update check failed: \(error.localizedDescription)")
             self.error = error.localizedDescription
         }
+    }
+
+    struct LatestRelease: Equatable {
+        let tagName: String
+        let notes: String?
+    }
+
+    /// Asks the GitHub API, and only when that fails, the releases page. If
+    /// both fail, the API's error is the one reported.
+    func fetchLatestRelease() async throws -> LatestRelease {
+        do {
+            return try await latestReleaseFromAPI()
+        } catch {
+            guard let release = await latestReleaseFromWebsite() else { throw error }
+            logger.info("GitHub API check failed (\(error.localizedDescription)); releases page reports \(release.tagName)")
+            return release
+        }
+    }
+
+    private func latestReleaseFromAPI() async throws -> LatestRelease {
+        let url = URL(string: "https://api.github.com/repos/\(Self.repoOwner)/\(Self.repoName)/releases/latest")!
+        var request = URLRequest(url: url)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await session.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+            logger.error("GitHub API error, status code: \(statusCode)")
+            throw UpdateError.checkFailed("GitHub API returned an error")
+        }
+
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tagName = json["tag_name"] as? String else {
+            logger.error("Unexpected response format from GitHub API")
+            throw UpdateError.checkFailed("Unexpected response format")
+        }
+        return LatestRelease(tagName: tagName, notes: json["body"] as? String)
+    }
+
+    /// github.com/.../releases/latest redirects to /releases/tag/vX.Y.Z. It is
+    /// not part of the API, so the 60 requests/hour per-IP limit that returns
+    /// 403 on shared networks does not apply. Carries no release notes.
+    private func latestReleaseFromWebsite() async -> LatestRelease? {
+        let url = URL(string: "https://github.com/\(Self.repoOwner)/\(Self.repoName)/releases/latest")!
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.httpMethod = "HEAD"
+        guard let (_, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse, http.statusCode == 200,
+              let finalURL = http.url, let tag = Self.releaseTag(fromReleasePage: finalURL) else { return nil }
+        return LatestRelease(tagName: tag, notes: nil)
+    }
+
+    /// Strict on purpose: the tag becomes part of the download URL.
+    static func releaseTag(fromReleasePage url: URL) -> String? {
+        let prefix = "/\(repoOwner)/\(repoName)/releases/tag/"
+        guard url.scheme == "https", url.host == "github.com", url.path.hasPrefix(prefix) else { return nil }
+        let tag = String(url.path.dropFirst(prefix.count))
+        return tag.range(of: "^v[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) == nil ? nil : tag
     }
 
     @MainActor
@@ -436,6 +471,7 @@ final class UpdateService {
 // MARK: - Errors
 
 enum UpdateError: LocalizedError {
+    case checkFailed(String)
     case downloadFailed
     case mountFailed(String)
     case noAppInDMG
@@ -445,6 +481,7 @@ enum UpdateError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .checkFailed(let message): return message
         case .downloadFailed: return "Failed to download update"
         case .mountFailed(let detail): return "Failed to mount DMG: \(detail)"
         case .noAppInDMG: return "No application found in downloaded DMG"
