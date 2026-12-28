@@ -17,6 +17,8 @@ final class ClaudeFileWatcherClassifyTests: XCTestCase {
         XCTAssertEqual(kind("projects/-Users-x-proj/abc.jsonl"), .session)
         XCTAssertEqual(kind("projects/-Users-x-proj/abc/subagents/agent-1.jsonl"), .session)
         XCTAssertNil(kind("history.jsonl"))
+        XCTAssertNil(kind("projects/connector-downloads/export.jsonl"), "connector downloads are not transcripts")
+        XCTAssertNil(kind("projects/-Users-x-proj/connector-downloads/export.jsonl"))
     }
 
     func testNotificationSpool() {

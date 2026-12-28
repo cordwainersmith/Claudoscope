@@ -169,6 +169,8 @@ struct SandboxConfig: Sendable {
     var filesystemDisabled: Bool = false          // sandbox.filesystem.disabled (CC 2.1.216)
     var strictAllowlist: Bool = false             // sandbox.network.strictAllowlist (CC 2.1.219)
     var tlsTerminate: Bool = false                // sandbox.network.tlsTerminate
+    var askPaths: [String] = []                   // sandbox.filesystem.ask (CC 2.1.354)
+    var allowLocalPorts: [String] = []            // sandbox.network.allowLocalPorts (CC 2.1.352)
     /// bwrapPath / socatPath / ripgrep. Honored only from user, managed, and
     /// --settings scope since CC 2.1.232.
     var binaryOverrides: [String: String] = [:]

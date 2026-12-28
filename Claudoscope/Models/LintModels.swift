@@ -18,6 +18,7 @@ enum LintCheckId: String, Sendable, CaseIterable {
     case CMD003  // file-type patterns inline
     case CMD006  // invalid markdown (unclosed code blocks)
     case CMD007  // command frontmatter tool-restriction malformed
+    case CMD008  // auto-memory MEMORY.md over the 200-line / 25KB load limit (CC 2.1.354)
     case CMD_IMPORT  // @import chain >5 hops
     case CMD_DEPRECATE  // .claude/commands/ exists
 
@@ -111,6 +112,7 @@ enum LintCheckId: String, Sendable, CaseIterable {
     case CFG034  // removed or ignored settings keys (CC 2.1.323/2.1.325)
     case CFG035  // non-Claude model without a context window cap (CC 2.1.323)
     case CFG036  // CLAUDE_CODE_EXPERIMENTAL_CODE_MODE in project settings, ignored
+    case CFG037  // sandbox allowRead/allowWrite path ends in a space (CC 2.1.349)
 
     // Hardening baseline checks
     case HRD001  // sandbox.enabled missing or false

@@ -108,6 +108,14 @@ extension ConfigService {
             }
             let allowAppleEvents = sandboxDict["allowAppleEvents"] as? Bool ?? false
             let filesystemDisabled = (sandboxDict["filesystem"] as? [String: Any])?["disabled"] as? Bool ?? false
+            // Entries are paths, or objects with a path and optional access.
+            let askEntries = (sandboxDict["filesystem"] as? [String: Any])?["ask"] as? [Any] ?? []
+            let askPaths = askEntries.compactMap { entry -> String? in
+                if let path = entry as? String { return path }
+                guard let dict = entry as? [String: Any], let path = dict["path"] as? String else { return nil }
+                return dict["access"] as? String == "write" ? "\(path) (write)" : path
+            }
+            let localPorts = (network?["allowLocalPorts"] as? [Any] ?? []).map { "\($0)" }
             var binaryOverrides: [String: String] = [:]
             for key in ["bwrapPath", "socatPath", "ripgrep"] {
                 if let value = sandboxDict[key] as? String { binaryOverrides[key] = value }
@@ -125,6 +133,8 @@ extension ConfigService {
                 filesystemDisabled: filesystemDisabled,
                 strictAllowlist: network?["strictAllowlist"] as? Bool ?? false,
                 tlsTerminate: network?["tlsTerminate"] as? Bool ?? false,
+                askPaths: askPaths,
+                allowLocalPorts: localPorts,
                 binaryOverrides: binaryOverrides
             )
         } else {

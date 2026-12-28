@@ -302,9 +302,11 @@ extension SettingsMainPanelView {
         let autoAllowSandboxedBash = sandbox?.autoAllowBashIfSandboxed == true
         let credentialsExposed = sandbox?.credentialsPreset == "none"
         let allowNewRepositories = sandbox?.allowNewRepositories ?? false
+        let askPaths = sandbox?.askPaths ?? []
+        let allowLocalPorts = sandbox?.allowLocalPorts ?? []
         let isDefault = !yolo && !hasUnsandboxed && !weakerSandbox && !hasDeniedDomains && !allowAppleEvents
             && !allowNestedNamespaces && !hasCredentialProtection && !autoAllowSandboxedBash
-            && !credentialsExposed && !allowNewRepositories
+            && !credentialsExposed && !allowNewRepositories && askPaths.isEmpty && allowLocalPorts.isEmpty
 
         settingsSection(id: "security", icon: "lock.shield", title: "Security") {
             VStack(alignment: .leading, spacing: 8) {
@@ -421,6 +423,39 @@ extension SettingsMainPanelView {
                     }
                     .foregroundStyle(.yellow)
                     .padding(.horizontal, 12)
+                }
+
+                if !allowLocalPorts.isEmpty {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 11))
+                        Text("Sandboxed commands can connect to local ports: \(allowLocalPorts.joined(separator: ", "))")
+                            .font(.system(size: 12))
+                    }
+                    .foregroundStyle(.yellow)
+                    .padding(.horizontal, 12)
+                }
+
+                if !askPaths.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Paths Sandboxed Commands Ask For")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12)
+
+                        FlowLayout(spacing: 6) {
+                            ForEach(askPaths, id: \.self) { path in
+                                Text(path)
+                                    .font(Typography.code)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.secondary.opacity(0.1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                    }
                 }
 
                 if autoAllowSandboxedBash {

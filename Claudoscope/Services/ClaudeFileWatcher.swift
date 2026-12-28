@@ -86,7 +86,8 @@ final class ClaudeFileWatcher: @unchecked Sendable {
         // Session .jsonl files only live under ~/.claude/projects/. Now that the
         // watch root is the whole ~/.claude/ tree, gate on the path component to
         // ignore unrelated .jsonl files (e.g. ~/.claude/history.jsonl).
-        if path.hasSuffix(".jsonl") && path.contains("/projects/") {
+        if path.hasSuffix(".jsonl") && path.contains("/projects/")
+            && !path.contains("/\(ProjectScanner.connectorDownloadsDir)/") {
             return .session
         }
         if path.contains("/.claudoscope-events/") && path.hasSuffix(".json") {

@@ -257,6 +257,11 @@ extension ConfigLinterService {
         results += lintOpus48FastMode(json: json, filePath: settingsPath, displayPath: "settings.json", now: now)
         results += lintRemovedSettingsKeys(json: json, filePath: settingsPath, displayPath: "settings.json")
         results += lintNonClaudeModelContext(json: json, filePath: settingsPath, displayPath: "settings.json")
+        results += lintSandboxPathSpaces(json: json, filePath: settingsPath, displayPath: "settings.json")
+        if let managedData = try? Data(contentsOf: managedSettingsURL),
+           let managed = try? JSONSerialization.jsonObject(with: managedData) as? [String: Any] {
+            results += lintSandboxPathSpaces(json: managed, filePath: managedSettingsURL.path, displayPath: "managed-settings.json")
+        }
 
         // CFG026: model policy keys documented as managed settings (CC 2.1.283/2.1.285)
         for key in ["deniedModels", "availableModelsMatch", "allowedProviders"] where json[key] != nil {
@@ -427,6 +432,24 @@ extension ConfigLinterService {
             fix: "Remove it unless a tool such as Chromium or rootless podman needs it.",
             displayPath: displayPath
         )]
+    }
+
+    /// CFG037: since CC 2.1.349 a sandbox path ending in a space opens only
+    /// that exact name, so a stray space stops the entry from working.
+    private func lintSandboxPathSpaces(json: [String: Any], filePath: String, displayPath: String) -> [LintResult] {
+        guard let filesystem = (json["sandbox"] as? [String: Any])?["filesystem"] as? [String: Any] else { return [] }
+        return ["allowRead", "allowWrite"].flatMap { key in
+            (filesystem[key] as? [String] ?? []).filter { $0.hasSuffix(" ") }.map { path in
+                LintResult(
+                    severity: .warning,
+                    checkId: .CFG037,
+                    filePath: filePath,
+                    message: "sandbox.filesystem.\(key) entry \"\(path)\" in \(displayPath) ends in a space. Since Claude Code 2.1.349 it opens only a path with that exact name.",
+                    fix: "Remove the trailing space, unless the name really ends in one.",
+                    displayPath: displayPath
+                )
+            }
+        }
     }
 
     /// CFG029: since CC 2.1.311 `DISABLE_COMPACT` in settings can only turn
@@ -661,6 +684,7 @@ extension ConfigLinterService {
             results += lintDisableCompactFalsy(json: json, filePath: url.path, displayPath: displayPath)
             results += lintRemovedSettingsKeys(json: json, filePath: url.path, displayPath: displayPath)
             results += lintNonClaudeModelContext(json: json, filePath: url.path, displayPath: displayPath)
+            results += lintSandboxPathSpaces(json: json, filePath: url.path, displayPath: displayPath)
 
             // CFG028: keys Claude Code reads only from user/managed scope (CC 2.1.290, 2.1.307)
             let ignored = Self.projectIgnoredUserScopeKeys(json)

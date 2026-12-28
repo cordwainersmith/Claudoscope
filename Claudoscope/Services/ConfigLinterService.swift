@@ -45,6 +45,11 @@ actor ConfigLinterService {
             results.append(contentsOf: checkCommandsDeprecation(projectRoot: root))
         }
 
+        // Auto-memory index size (CMD008)
+        if let root = projectRoot {
+            results.append(contentsOf: lintMemoryIndex(projectRoot: root, globalClaudeDir: globalClaudeDir))
+        }
+
         // Check @import depth
         if let root = projectRoot {
             results.append(contentsOf: checkImportDepth(projectRoot: root, claudeMdFiles: claudeMdFiles, homeDir: homeDir))

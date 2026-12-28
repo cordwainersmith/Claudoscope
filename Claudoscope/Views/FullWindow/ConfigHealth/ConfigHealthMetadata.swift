@@ -132,6 +132,10 @@ let ruleMetadata: [LintCheckId: RuleMetadata] = [
         displayName: "Unclosed code block",
         hint: "CLAUDE.md contains an unclosed code block (mismatched backtick fences). Close it to prevent parsing issues."
     ),
+    .CMD008: RuleMetadata(
+        displayName: "MEMORY.md over its load limit",
+        hint: "Claude Code loads the first 200 lines or 25KB of the auto-memory index, whichever comes first, and drops the rest. Keep one short line per memory and put the detail in topic files next to it."
+    ),
     .CMD_IMPORT: RuleMetadata(
         displayName: "Deep @import chain",
         hint: "Import chain exceeds 5 hops. Flatten imports to reduce complexity and improve readability."
@@ -394,6 +398,10 @@ let ruleMetadata: [LintCheckId: RuleMetadata] = [
     .CFG036: RuleMetadata(
         displayName: "Code Mode set in project settings",
         hint: "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE is read only from the shell environment or user settings. In a repo's settings it does nothing."
+    ),
+    .CFG037: RuleMetadata(
+        displayName: "Sandbox path ends in a space",
+        hint: "Since 2.1.349 a sandbox.filesystem.allowRead or allowWrite path that ends in a space opens only that exact name. A stray space means the path you meant stays blocked. Remove it."
     ),
     .HRD012: RuleMetadata(
         displayName: "autoMode missing hard_deny baseline",

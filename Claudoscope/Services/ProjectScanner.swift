@@ -12,6 +12,10 @@ struct ProjectScanner {
     /// unbounded concurrency pegs the CPU and starves the UI run loop.
     private static let maxConcurrentParses = 8
 
+    /// Folder under `projects/` where Claude Code 2.1.354+ saves files that
+    /// connectors offer. A downloaded .jsonl there is not a transcript.
+    static let connectorDownloadsDir = "connector-downloads"
+
     /// (projectDir, sessionId) pair present on disk. `reconcile` returns the
     /// full set so SessionStore can purge in-memory entries that have neither
     /// a file nor a cache row backing them.
@@ -73,6 +77,7 @@ struct ProjectScanner {
         }
 
         let projectDirs = dirNames.filter { name in
+            guard name != Self.connectorDownloadsDir else { return false }
             var isDir: ObjCBool = false
             let fullPath = projectsDir.appendingPathComponent(name).path
             return fm.fileExists(atPath: fullPath, isDirectory: &isDir) && isDir.boolValue

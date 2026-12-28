@@ -151,6 +151,18 @@ final class ExtendedConfigTests: XCTestCase {
         XCTAssertNil(ext.cleanupPeriodDays)
     }
 
+    // MARK: - sandbox.filesystem.ask / network.allowLocalPorts (CC 2.1.354 / 2.1.352)
+
+    func testSandboxAskPathsAndLocalPorts() async throws {
+        try writeSettings(["sandbox": [
+            "filesystem": ["ask": ["~/Notes", ["path": "~/Reports", "access": "write"], ["access": "write"]]],
+            "network": ["allowLocalPorts": [53, 8080]],
+        ]])
+        let ext = await service.loadExtendedConfig()
+        XCTAssertEqual(ext.sandbox?.askPaths, ["~/Notes", "~/Reports (write)"])
+        XCTAssertEqual(ext.sandbox?.allowLocalPorts, ["53", "8080"])
+    }
+
     // MARK: - sandbox.credentials / allowAppleEvents (CC 2.1.187 / 2.1.181)
 
     func testSandboxCredentialsObjectFormParsed() async throws {

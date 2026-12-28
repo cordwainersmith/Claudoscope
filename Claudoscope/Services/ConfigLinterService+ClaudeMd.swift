@@ -188,6 +188,37 @@ extension ConfigLinterService {
         return []
     }
 
+    // MARK: - CMD008: Auto-memory index size
+
+    /// Claude Code loads only the first 200 lines or 25KB of MEMORY.md,
+    /// whichever comes first, and drops the rest.
+    static let memoryIndexMaxLines = 200
+    static let memoryIndexMaxBytes = 25_000
+
+    func lintMemoryIndex(projectRoot: String, globalClaudeDir: URL) -> [LintResult] {
+        // Claude Code names the project folder after the path, with every
+        // character other than ASCII letters and digits turned into "-".
+        let dirName = String(projectRoot.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+        let url = globalClaudeDir.appendingPathComponent("projects/\(dirName)/memory/MEMORY.md")
+        guard let content = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lines = text.components(separatedBy: "\n").count
+        let bytes = text.utf8.count
+
+        var over: [String] = []
+        if lines > Self.memoryIndexMaxLines { over.append("\(lines) lines") }
+        if bytes > Self.memoryIndexMaxBytes { over.append(String(format: "%.1fKB", Double(bytes) / 1000)) }
+        guard !over.isEmpty else { return [] }
+        return [LintResult(
+            severity: .warning,
+            checkId: .CMD008,
+            filePath: url.path,
+            message: "Auto-memory MEMORY.md is \(over.joined(separator: " and ")). Claude Code loads only the first 200 lines or 25KB, so the rest is dropped.",
+            fix: "Keep one short line per memory, move detail into topic files, and remove stale entries.",
+            displayPath: "memory/MEMORY.md"
+        )]
+    }
+
     // MARK: - CMD007: Command tool-restriction validation
 
     /// Scan global and project command files for malformed allowed-tools / disallowed-tools frontmatter.
