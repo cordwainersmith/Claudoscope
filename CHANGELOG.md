@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.1]
+Everything in 1.6.0, built for both Apple Silicon and Intel. The headline changes: Opus 5.6, Sonnet 5.6 and Mythos 5.2 bill at their own rates, message counts cover only the turns you and Claude wrote, update checks keep working when GitHub's request limit is used up, and 8 new lint rules cover Claude Code 2.1.326 through 2.1.358. The full list is under 1.6.0.
+
+Coming from 1.5.0 or earlier, this requires a one-time full reparse on first launch (parser version 19).
+
+### Fixed
+- **1.6.0 did not open on Intel Macs.** That build contained only the Apple Silicon version of the app. If you installed 1.6.0 on an Intel Mac, download 1.6.1 from GitHub and replace the app in Applications.
+
 ## [1.6.0]
 Catches Claudoscope up with Claude Code 2.1.326 through 2.1.358 and corrects what the newest models cost: Opus 5.6, Sonnet 5.6 and Mythos 5.2 now bill at their own rates. Message counts drop to the turns you and Claude actually wrote, clicking a notification can jump to the right Herdr pane, and update checks keep working on networks that have used up GitHub's request limit. Adds 8 lint rules.
 
