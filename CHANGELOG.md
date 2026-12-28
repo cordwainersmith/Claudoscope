@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.6.0]
+Catches Claudoscope up with Claude Code 2.1.326 through 2.1.358 and corrects what the newest models cost: Opus 5.6, Sonnet 5.6 and Mythos 5.2 now bill at their own rates. Message counts drop to the turns you and Claude actually wrote, clicking a notification can jump to the right Herdr pane, and update checks keep working on networks that have used up GitHub's request limit. Adds 8 lint rules.
+
+Requires a one-time full reparse on first launch (parser version 19).
+
+### New Features
+- **Jump to the Herdr pane.** Clicking a session notification from a Herdr pane brings Herdr forward with that pane focused. It falls back to matching the terminal title when the pane is gone or Herdr is not running. Needs no extra macOS permission.
+- **Contracted rates per cache tier.** Managed `modelPricing` rows can set `cacheWrite5m` and `cacheWrite1h` separately, and `longPrompt` rates for Haiku 5.5 (Claude Code 2.1.334). Rows with only the per-tier keys used to be dropped, so those models billed at list price. The multiplier also accepts markups up to 10.
+- **More sandbox settings shown.** The Security section in Settings lists paths that sandboxed commands ask for (`sandbox.filesystem.ask`), and warns when credential hiding is off, sandboxed commands can create git repositories, or they can connect to local ports (`sandbox.network.allowLocalPorts`).
+
+### Changed
+- **Fleet cards lead with the session name.** The name from the transcript is the heading, with the project as a tag. Thanks to @hhh1361.
+- **Message counts cover only user and assistant turns.** Counts in the sidebar, popover and Analytics included every bookkeeping line in the transcript, which roughly doubled them. Expect lower numbers for the same sessions.
+
+### Fixed
+- **Opus 5.6, Sonnet 5.6 and Mythos 5.2 pricing.** Opus 5.6 was billed as Opus 5 ($5/$25, $0.50 cache reads) and now bills at $4/$20 with $0.20 cache reads. Sonnet 5.6 cache reads drop from $0.20 to $0.10. Mythos 5.2 bills at $8/$40 with $0.20 cache reads instead of Mythos 5's $10/$50 and $1.00. Past sessions are recalculated.
+- **Check for Updates did nothing on some networks.** GitHub limits anonymous API requests to 60 an hour per IP address, shared by everyone behind it. Past that, the popover button failed without a word. The check now falls back to GitHub's releases page, and the popover says so if that fails too.
+- **Connector downloads are not sessions.** Claude Code 2.1.354 saves connector files under `~/.claude/projects`. A downloaded `.jsonl` there is no longer read as a transcript.
+
+### Security
+- **New HRD016.** `sandbox.credentials.preset` set to `none`, which lets sandboxed commands read SSH keys, cloud logins and Claude Code's sign-in tokens (2.1.341).
+- **New HRD017.** `sandbox.allowNewRepositories` enabled, which weakens the sandbox (2.1.346).
+- **New HRD018.** A managed sandbox without `allowManagedExcludedCommandsOnly`, so users and repositories can still exclude commands from it (2.1.345).
+- **New HRD019.** Managed `webFetchAllowRulesSkipAsk`, which lets allowed sites skip WebFetch ask rules (2.1.345).
+- **New HOOK007.** An `Interrupt` or `PreSkillShellCommand` matcher naming a value the event never reports, so the hook never fires (2.1.332, 2.1.335).
+- **New CFG037.** A sandbox `allowRead` or `allowWrite` path that ends in a space, which opens only that exact name (2.1.349).
+- **New CFG038.** An MCP permission rule with a parameter that Claude Code skips on load. A skipped deny rule blocks nothing (2.1.352).
+- **New CMD008.** An auto-memory `MEMORY.md` over 200 lines or 25KB. Claude Code drops everything past the limit.
+- **HOOK006 covers `mcp_tool` hooks**, which gained `onFailure` in 2.1.328, and CFG032 notes that its fix has no effect in auto mode since 2.1.345.
+
 ## [1.5.0]
 Catches Claudoscope up with Claude Code 2.1.290 through 2.1.325. Claude Code now records what it sent to the API, the effort each turn ran at, which model actually answered, and every permission decision. Claudoscope reads all of it: the session Context tab breaks down what fills the context window, a new Permissions tab in Analytics shows what was allowed and blocked and why, and effort is read from the transcript instead of guessed. Also prices Fable 5.2 at its own rate and adds 18 lint rules for settings and definitions those Claude Code releases changed.
 
