@@ -113,6 +113,7 @@ enum LintCheckId: String, Sendable, CaseIterable {
     case CFG035  // non-Claude model without a context window cap (CC 2.1.323)
     case CFG036  // CLAUDE_CODE_EXPERIMENTAL_CODE_MODE in project settings, ignored
     case CFG037  // sandbox allowRead/allowWrite path ends in a space (CC 2.1.349)
+    case CFG038  // MCP parameter rule Claude Code skips on load (CC 2.1.352)
 
     // Hardening baseline checks
     case HRD001  // sandbox.enabled missing or false

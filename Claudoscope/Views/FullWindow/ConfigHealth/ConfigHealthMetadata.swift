@@ -403,6 +403,10 @@ let ruleMetadata: [LintCheckId: RuleMetadata] = [
         displayName: "Sandbox path ends in a space",
         hint: "Since 2.1.349 a sandbox.filesystem.allowRead or allowWrite path that ends in a space opens only that exact name. A stray space means the path you meant stays blocked. Remove it."
     ),
+    .CFG038: RuleMetadata(
+        displayName: "MCP permission rule is skipped",
+        hint: "Since 2.1.352 deny and ask rules can match one parameter of an MCP tool, as mcp__server__tool(param:value). Claude Code skips the rule when it covers a whole server or a tool pattern, names no parameter, or is an allow rule. A skipped deny rule blocks nothing."
+    ),
     .HRD012: RuleMetadata(
         displayName: "autoMode missing hard_deny baseline",
         hint: "settings.json has an autoMode block but no hard_deny baseline. hard_deny rules are the non-bypassable stops for unattended runs; without them the agent can take destructive actions autonomously during long or batch jobs. Add a hard_deny baseline."

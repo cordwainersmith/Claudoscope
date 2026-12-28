@@ -91,6 +91,30 @@ final class CC2135xTests: XCTestCase {
         XCTAssertFalse(config.contains { $0.message.contains(rule) })
     }
 
+    // MARK: - CFG038
+
+    func testSkippedMcpParameterRules() {
+        let reason = ConfigLinterService.skippedMcpParameterRuleReason
+        XCTAssertNil(reason("mcp__github__create_pull_request(repo:acme*)", false))
+        XCTAssertNil(reason("mcp__github__create_issue", true))
+        XCTAssertNil(reason("mcp__github__*", false))
+        XCTAssertNil(reason("Bash(ls:*)", true))
+        XCTAssertNotNil(reason("mcp__github(repo:x)", false))
+        XCTAssertNotNil(reason("mcp__github__*(repo:x)", false))
+        XCTAssertNotNil(reason("mcp__github__create_issue(x)", false))
+        XCTAssertNotNil(reason("mcp__github__create_issue(repo:x)", true))
+    }
+
+    func testCFG038ReadsUserProjectAndManaged() async throws {
+        let rules: [String: Any] = ["permissions": ["deny": ["mcp__github(repo:x)"], "allow": ["mcp__github__get(repo:x)"]]]
+        try writeJSON(rules, to: tempDir.appendingPathComponent("settings.json"))
+        try writeJSON(rules, to: managedURL)
+        try writeJSON(rules, to: projectRoot.appendingPathComponent(".claude/settings.json"))
+        let found = await linter.lintMcpPermissionRules(globalClaudeDir: tempDir, projectRoot: projectRoot, mcpServerNames: [])
+        XCTAssertEqual(found.filter { $0.checkId == .CFG038 && $0.severity == .error }.count, 3)
+        XCTAssertEqual(found.filter { $0.checkId == .CFG038 && $0.severity == .warning }.count, 3)
+    }
+
     // MARK: - connector-downloads (2.1.354)
 
     func testScannerSkipsConnectorDownloads() async throws {

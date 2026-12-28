@@ -341,7 +341,7 @@ Opt-in is per project, with bulk enable and disable available in Settings. A CAN
 
 The Health rail has three sections behind one icon: **Health** (the linter below), **Hardening** (the [security baseline](#hardening)), and **Routing** ([Agent Routing](#agent-routing)). All three read the same lint results.
 
-The Health section runs 72 lint rules across your Claude Code configuration, sessions, and security posture, grouped into six categories: Security, Session Performance, Skills & Hooks, Configuration, Plugins, and Canon. Two further families live in the sibling sections: seven Agent Routing drift checks (RTG) in [Agent Routing](#agent-routing), and thirteen hardening-baseline drift checks (HRD001 through HRD013) in [Hardening](#hardening).
+The Health section runs 110 lint rules across your Claude Code configuration, sessions, and security posture, grouped into six categories: Security, Session Performance, Skills & Hooks, Configuration, Plugins, and Canon. Two further families live in the sibling sections: seven Agent Routing drift checks (RTG) in [Agent Routing](#agent-routing), and nineteen hardening checks (HRD001 through HRD019) in [Hardening](#hardening).
 
 - **Health score**: weighted summary (Excellent / Good / Fair / Poor) from error and warning counts
 - **Severity filters**: click any stat card (Errors, Warnings, Info) to toggle on or off

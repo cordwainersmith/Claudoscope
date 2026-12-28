@@ -520,7 +520,7 @@ extension ConfigLinterService {
                 files.append((projectRoot.appendingPathComponent(".claude").appendingPathComponent(name), ".claude/\(name)"))
             }
         }
-        var results: [LintResult] = []
+        var results: [LintResult] = lintSkippedMcpParameterRules(files + [(managedSettingsURL, "managed-settings.json")])
         for file in files {
             guard let data = try? Data(contentsOf: file.url),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -538,6 +538,46 @@ extension ConfigLinterService {
             }
         }
         return results
+    }
+
+    /// CFG038: MCP rules with a parameter that Claude Code skips when it loads
+    /// settings, so a deny rule written this way blocks nothing.
+    private func lintSkippedMcpParameterRules(_ files: [(url: URL, display: String)]) -> [LintResult] {
+        files.flatMap { file -> [LintResult] in
+            guard let data = try? Data(contentsOf: file.url),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let permissions = json["permissions"] as? [String: Any] else { return [] }
+            return ["deny", "ask", "allow"].flatMap { list in
+                (permissions[list] as? [String] ?? []).compactMap { rule in
+                    guard let reason = Self.skippedMcpParameterRuleReason(rule, isAllow: list == "allow") else { return nil }
+                    return LintResult(
+                        severity: list == "deny" ? .error : .warning,
+                        checkId: .CFG038,
+                        filePath: file.url.path,
+                        message: "Claude Code skips the \(list) rule \"\(rule)\" in \(file.display): \(reason).",
+                        fix: list == "allow"
+                            ? "Allow the whole tool without parentheses, or remove the rule."
+                            : "Name one tool and a parameter, as mcp__server__tool(param:value), or drop the parentheses to cover every call.",
+                        displayPath: file.display
+                    )
+                }
+            }
+        }
+    }
+
+    /// Why Claude Code skips an MCP rule with parentheses, or nil when the rule
+    /// is valid or has none.
+    static func skippedMcpParameterRuleReason(_ rule: String, isAllow: Bool) -> String? {
+        guard rule.hasPrefix("mcp__"), let open = rule.firstIndex(of: "(") else { return nil }
+        if isAllow { return "MCP allow rules cannot have a parameter" }
+        let target = rule[..<open]
+        if target.contains("*") { return "a parameter rule cannot use a tool pattern" }
+        guard let sep = target.dropFirst("mcp__".count).range(of: "__"), sep.upperBound < target.endIndex else {
+            return "a parameter rule must name one tool, not a whole server"
+        }
+        let parameter = rule[rule.index(after: open)...].prefix { $0 != ":" }
+        if !rule[open...].contains(":") || parameter.isEmpty { return "it names no parameter" }
+        return nil
     }
 
     /// Claude Code normalizes server names to `[A-Za-z0-9_-]`, other characters
