@@ -21,12 +21,12 @@
 </p>
 
 <p align="center">
-  <strong>🎉 Claudoscope 1.5 is here</strong>
+  <strong>🎉 Claudoscope 1.6 is here</strong>
 </p>
 
 <p align="center">
-  Catches up with Claude Code 2.1.290 through 2.1.325: the Context tab shows what fills the context window, a new Permissions tab shows what was allowed and blocked and why, and effort is read from the transcript instead of guessed.<br />
-  <a href="https://github.com/cordwainersmith/Claudoscope/releases/tag/v1.5.0">See what's new</a>
+  Catches up with Claude Code 2.1.326 through 2.1.358: Opus 5.6, Sonnet 5.6 and Mythos 5.2 bill at their own rates, message counts cover only the turns you and Claude wrote, notifications can jump to the right Herdr pane, and 8 new lint rules check your setup.<br />
+  <a href="https://github.com/cordwainersmith/Claudoscope/releases/tag/v1.6.1">See what's new</a>
   &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Full changelog</a>
 </p>
