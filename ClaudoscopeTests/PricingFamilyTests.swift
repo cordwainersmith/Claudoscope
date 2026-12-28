@@ -726,13 +726,34 @@ extension PricingFamilyTests {
         XCTAssertEqual(p.cacheRead, 0.25, accuracy: 1e-9)
     }
 
+    /// Opus 5.6, Sonnet 5.6 and Mythos 5.2 would otherwise fall through to the
+    /// Opus 5, Sonnet 5 and Mythos 5 rows.
+    func testOpus56Sonnet56Mythos52Rates() {
+        let expected: [(id: String, family: String, input: Double, output: Double, read: Double, w5m: Double, w1h: Double)] = [
+            ("claude-opus-5-6[1m]", "opus", 4, 20, 0.20, 5, 8),
+            ("claude-sonnet-5-6", "sonnet", 2, 10, 0.10, 2.5, 4),
+            ("claude-mythos-5-2", "mythos", 8, 40, 0.20, 10, 16),
+        ]
+        for (table, scale) in [(PricingTables.anthropic, 1.0), (PricingTables.vertexGlobal, 1.0), (PricingTables.vertexRegional, 1.1)] {
+            for e in expected {
+                let p = getModelPricing(e.id, table: table, on: tierDay)
+                XCTAssertEqual(getModelFamily(e.id), e.family)
+                XCTAssertEqual(p.input, e.input * scale, accuracy: 1e-9, e.id)
+                XCTAssertEqual(p.output, e.output * scale, accuracy: 1e-9, e.id)
+                XCTAssertEqual(p.cacheRead, e.read * scale, accuracy: 1e-9, e.id)
+                XCTAssertEqual(p.cacheCreation5m, e.w5m * scale, accuracy: 1e-9, e.id)
+                XCTAssertEqual(p.cacheCreation1h, e.w1h * scale, accuracy: 1e-9, e.id)
+            }
+        }
+    }
+
     func testNewRowsExistOnEveryTable() {
         for (name, table) in [
             ("anthropic", PricingTables.anthropic),
             ("vertexGlobal", PricingTables.vertexGlobal),
             ("vertexRegional", PricingTables.vertexRegional),
         ] {
-            for key in ["haiku55", "haiku55Long", "sonnet55", "mythos51", "fable52"] {
+            for key in ["haiku55", "haiku55Long", "sonnet55", "mythos51", "fable52", "opus56", "sonnet56", "mythos52"] {
                 XCTAssertNotNil(table[key], "\(key) missing from the \(name) table")
             }
         }

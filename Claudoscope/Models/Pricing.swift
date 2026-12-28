@@ -41,12 +41,15 @@ struct PricingTables {
         "fable52": ModelPricing(input: 8,    output: 40,    cacheRead: 0.20,   cacheCreation5m: 10.00,  cacheCreation1h: 16,   webSearchRequestFee: 0.01),
         "mythos": ModelPricing(input: 10,    output: 50,    cacheRead: 1.00,   cacheCreation5m: 12.50,  cacheCreation1h: 20,   webSearchRequestFee: 0.01),
         "mythos51": ModelPricing(input: 10,  output: 50,    cacheRead: 0.25,   cacheCreation5m: 12.50,  cacheCreation1h: 20,   webSearchRequestFee: 0.01),
+        "mythos52": ModelPricing(input: 8,    output: 40,    cacheRead: 0.20,   cacheCreation5m: 10.00,  cacheCreation1h: 16,   webSearchRequestFee: 0.01),
         "opus":   ModelPricing(input: 5,     output: 25,    cacheRead: 0.50,   cacheCreation5m: 6.25,   cacheCreation1h: 10,   webSearchRequestFee: 0.01),
         "opus55": ModelPricing(input: 4,     output: 20,    cacheRead: 0.20,   cacheCreation5m: 5.00,   cacheCreation1h: 8,    webSearchRequestFee: 0.01),
+        "opus56": ModelPricing(input: 4,     output: 20,    cacheRead: 0.20,   cacheCreation5m: 5.00,   cacheCreation1h: 8,    webSearchRequestFee: 0.01),
         "opus4":  ModelPricing(input: 15,    output: 75,    cacheRead: 1.50,   cacheCreation5m: 18.75,  cacheCreation1h: 30,   webSearchRequestFee: 0.01),
         "sonnet": ModelPricing(input: 3,     output: 15,    cacheRead: 0.30,   cacheCreation5m: 3.75,   cacheCreation1h: 6,    webSearchRequestFee: 0.01),
         "sonnet5": ModelPricing(input: 2,    output: 10,    cacheRead: 0.20,   cacheCreation5m: 2.50,   cacheCreation1h: 4,    webSearchRequestFee: 0.01),
         "sonnet55": ModelPricing(input: 2,   output: 10,    cacheRead: 0.10,   cacheCreation5m: 2.50,   cacheCreation1h: 4,    webSearchRequestFee: 0.01),
+        "sonnet56": ModelPricing(input: 2,   output: 10,    cacheRead: 0.10,   cacheCreation5m: 2.50,   cacheCreation1h: 4,    webSearchRequestFee: 0.01),
         "haiku":  ModelPricing(input: 1,     output: 5,     cacheRead: 0.10,   cacheCreation5m: 1.25,   cacheCreation1h: 2,    webSearchRequestFee: 0.01),
         "haiku55": ModelPricing(input: 0.10, output: 0.50,  cacheRead: 0.01,   cacheCreation5m: 0.125,  cacheCreation1h: 0.20, webSearchRequestFee: 0.01),
         "haiku55Long": ModelPricing(input: 0.50, output: 2.50, cacheRead: 0.05, cacheCreation5m: 0.625, cacheCreation1h: 1.00, webSearchRequestFee: 0.01),
@@ -66,12 +69,15 @@ struct PricingTables {
         "fable52": ModelPricing(input: 8,    output: 40,    cacheRead: 0.20,   cacheCreation5m: 10.00,  cacheCreation1h: 16,   webSearchRequestFee: 0.01),
         "mythos": ModelPricing(input: 10,    output: 50,    cacheRead: 1.00,   cacheCreation5m: 12.50,  cacheCreation1h: 20,   webSearchRequestFee: 0.01),
         "mythos51": ModelPricing(input: 10,  output: 50,    cacheRead: 0.25,   cacheCreation5m: 12.50,  cacheCreation1h: 20,   webSearchRequestFee: 0.01),
+        "mythos52": ModelPricing(input: 8,    output: 40,    cacheRead: 0.20,   cacheCreation5m: 10.00,  cacheCreation1h: 16,   webSearchRequestFee: 0.01),
         "opus":   ModelPricing(input: 5,     output: 25,    cacheRead: 0.50,   cacheCreation5m: 6.25,   cacheCreation1h: 10,   webSearchRequestFee: 0.01),
         "opus55": ModelPricing(input: 4,     output: 20,    cacheRead: 0.20,   cacheCreation5m: 5.00,   cacheCreation1h: 8,    webSearchRequestFee: 0.01),
+        "opus56": ModelPricing(input: 4,     output: 20,    cacheRead: 0.20,   cacheCreation5m: 5.00,   cacheCreation1h: 8,    webSearchRequestFee: 0.01),
         "opus4":  ModelPricing(input: 15,    output: 75,    cacheRead: 1.50,   cacheCreation5m: 18.75,  cacheCreation1h: 30,   webSearchRequestFee: 0.01),
         "sonnet": ModelPricing(input: 3,     output: 15,    cacheRead: 0.30,   cacheCreation5m: 3.75,   cacheCreation1h: 6,    webSearchRequestFee: 0.01),
         "sonnet5": ModelPricing(input: 2,    output: 10,    cacheRead: 0.20,   cacheCreation5m: 2.50,   cacheCreation1h: 4,    webSearchRequestFee: 0.01),
         "sonnet55": ModelPricing(input: 2,   output: 10,    cacheRead: 0.10,   cacheCreation5m: 2.50,   cacheCreation1h: 4,    webSearchRequestFee: 0.01),
+        "sonnet56": ModelPricing(input: 2,   output: 10,    cacheRead: 0.10,   cacheCreation5m: 2.50,   cacheCreation1h: 4,    webSearchRequestFee: 0.01),
         "haiku":  ModelPricing(input: 1,     output: 5,     cacheRead: 0.10,   cacheCreation5m: 1.25,   cacheCreation1h: 2,    webSearchRequestFee: 0.01),
         "haiku55": ModelPricing(input: 0.10, output: 0.50,  cacheRead: 0.01,   cacheCreation5m: 0.125,  cacheCreation1h: 0.20, webSearchRequestFee: 0.01),
         "haiku55Long": ModelPricing(input: 0.50, output: 2.50, cacheRead: 0.05, cacheCreation5m: 0.625, cacheCreation1h: 1.00, webSearchRequestFee: 0.01),
@@ -87,12 +93,15 @@ struct PricingTables {
         "fable52": ModelPricing(input: 8.80, output: 44,     cacheRead: 0.22,   cacheCreation5m: 11.00,   cacheCreation1h: 17.60, webSearchRequestFee: 0.011),
         "mythos": ModelPricing(input: 11,    output: 55,     cacheRead: 1.10,   cacheCreation5m: 13.75,   cacheCreation1h: 22,   webSearchRequestFee: 0.011),
         "mythos51": ModelPricing(input: 11,  output: 55,     cacheRead: 0.275,  cacheCreation5m: 13.75,   cacheCreation1h: 22,   webSearchRequestFee: 0.011),
+        "mythos52": ModelPricing(input: 8.80, output: 44,     cacheRead: 0.22,   cacheCreation5m: 11.00,   cacheCreation1h: 17.60, webSearchRequestFee: 0.011),
         "opus":   ModelPricing(input: 5.50,  output: 27.50,  cacheRead: 0.55,   cacheCreation5m: 6.875,   cacheCreation1h: 11,   webSearchRequestFee: 0.011),
         "opus55": ModelPricing(input: 4.40,  output: 22,     cacheRead: 0.22,   cacheCreation5m: 5.50,    cacheCreation1h: 8.80, webSearchRequestFee: 0.011),
+        "opus56": ModelPricing(input: 4.40,  output: 22,     cacheRead: 0.22,   cacheCreation5m: 5.50,    cacheCreation1h: 8.80, webSearchRequestFee: 0.011),
         "opus4":  ModelPricing(input: 16.50, output: 82.50,  cacheRead: 1.65,   cacheCreation5m: 20.625,  cacheCreation1h: 33,   webSearchRequestFee: 0.011),
         "sonnet": ModelPricing(input: 3.30,  output: 16.50,  cacheRead: 0.33,   cacheCreation5m: 4.125,   cacheCreation1h: 6.60, webSearchRequestFee: 0.011),
         "sonnet5": ModelPricing(input: 2.20, output: 11,     cacheRead: 0.22,   cacheCreation5m: 2.75,    cacheCreation1h: 4.40, webSearchRequestFee: 0.011),
         "sonnet55": ModelPricing(input: 2.20, output: 11,    cacheRead: 0.11,   cacheCreation5m: 2.75,    cacheCreation1h: 4.40, webSearchRequestFee: 0.011),
+        "sonnet56": ModelPricing(input: 2.20, output: 11,    cacheRead: 0.11,   cacheCreation5m: 2.75,    cacheCreation1h: 4.40, webSearchRequestFee: 0.011),
         "haiku":  ModelPricing(input: 1.10,  output: 5.50,   cacheRead: 0.11,   cacheCreation5m: 1.375,   cacheCreation1h: 2.20, webSearchRequestFee: 0.011),
         "haiku55": ModelPricing(input: 0.11, output: 0.55,   cacheRead: 0.011,  cacheCreation5m: 0.1375,  cacheCreation1h: 0.22, webSearchRequestFee: 0.011),
         "haiku55Long": ModelPricing(input: 0.55, output: 2.75, cacheRead: 0.055, cacheCreation5m: 0.6875, cacheCreation1h: 1.10, webSearchRequestFee: 0.011),
@@ -155,19 +164,24 @@ private let legacyHaikuMarkers = ["claude-3-haiku", "claude-3-5-haiku"]
 /// Opus 5.5 is $4/$20 (cache reads $0.20) against Opus 5's $5/$25. Sonnet 5.5 keeps
 /// Sonnet 5's $2/$10 but halves cache reads to $0.10; Mythos 5.1 keeps Mythos 5's
 /// $10/$50 with $0.25 cache reads; Haiku 5.5 is $0.10/$0.50 against Haiku 4.5's $1/$5.
+/// Opus 5.6 and Sonnet 5.6 list at the 5.5 rates, and Mythos 5.2 at Fable 5.2's, but
+/// each has its own row so a managed override for one id never reprices the other.
 ///
 /// Matching is substring, first hit wins, so a more specific marker must precede any
-/// marker it contains: "sonnet-5-5" before "sonnet-5", or Sonnet 5.5 would silently
-/// bill Sonnet 5's cache-read rate.
+/// marker it contains: "sonnet-5-5" and "sonnet-5-6" before "sonnet-5", or they would
+/// silently bill Sonnet 5's cache-read rate.
 private let rateSplitMarkers: [(marker: String, key: String)] = [
     ("haiku-5-5", "haiku55"),
     ("sonnet-5-5", "sonnet55"),
+    ("sonnet-5-6", "sonnet56"),
     ("mythos-5-1", "mythos51"),
+    ("mythos-5-2", "mythos52"),
     ("sonnet-5", "sonnet5"),
     ("claude-3-5-haiku", "haiku35"),
     ("fable-5-1", "fable51"),
     ("fable-5-2", "fable52"),
     ("opus-5-5", "opus55"),
+    ("opus-5-6", "opus56"),
 ]
 
 /// Haiku 5.5 is the one current model with a prompt-length tier: requests over this
