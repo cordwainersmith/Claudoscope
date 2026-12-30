@@ -305,6 +305,10 @@ final class SessionStore {
 
     private let claudeDir: URL
     private let parser = SessionParser()
+    /// Running and waiting parses of changed transcripts, by path.
+    private let transcriptParses = CoalescingRunner<
+        String, (summary: SessionSummary, identity: SessionSummaryStore.FileIdentity?)
+    >()
     private let cache = SessionCache()
     /// Persistent summary cache. nil when SQLite is unavailable (corruption
     /// recovery failed twice), in which case every scan degrades to the
@@ -946,7 +950,7 @@ final class SessionStore {
         await self.recomputeDataCoverage()
     }
 
-    private func handleFileChange(_ change: FileChange) async {
+    func handleFileChange(_ change: FileChange) async {
         switch change {
         case .sessionUpdated(let url), .sessionCreated(let url):
             let sessionId = url.deletingPathExtension().lastPathComponent
@@ -988,6 +992,8 @@ final class SessionStore {
                 }
 
                 await writeThrough(summary, url: url, projectId: projectId, identity: identity)
+            } catch is CancellationError {
+                // Deleted during its parse, so there is nothing to show.
             } catch {
                 NSLog("[Claudoscope] Watcher: failed to parse session %@ in project %@: %@",
                       sessionId, projectId, error.localizedDescription)
@@ -1003,6 +1009,7 @@ final class SessionStore {
             let sessionId = url.deletingPathExtension().lastPathComponent
             let projectId = Self.projectId(for: url)
 
+            transcriptParses.cancel(url.path)
             await cache.invalidate(sessionId)
             self.removeSummary(projectId: projectId, sessionId: sessionId)
             if let store = summaryStore {
@@ -1069,24 +1076,28 @@ final class SessionStore {
 
     /// Parses one transcript, against its parent when it is a continued
     /// session, and applies the summary. Returns the pre-parse fingerprint for
-    /// `writeThrough`.
+    /// `writeThrough`. Changes that arrive during a parse share one more parse.
     private func parseAndApply(
         url: URL, sessionId: String, projectId: String
     ) async throws -> (summary: SessionSummary, identity: SessionSummaryStore.FileIdentity?) {
         await cache.invalidate(sessionId)
-        let parent = continuationParents[sessionId]
-        // Fingerprint BEFORE parsing: bytes appended mid-parse would
-        // otherwise be recorded as already cached. A pre-parse identity is
-        // at worst stale, which self-heals on the next reconcile.
-        let identity = SessionSummaryStore.statIdentity(for: url, continuationParent: parent)
-        let summary = try await parser.parseMetadata(
-            url: url, sessionId: sessionId, pricingTable: pricingTable, continuationParent: parent
-        )
-        // applySummary re-reads state after the await so concurrent
-        // handlers (or a rescan) that completed during the suspension
-        // don't get clobbered.
-        applySummary(summary, projectId: projectId)
-        return (summary, identity)
+        return try await transcriptParses.run(url.path) { [self] in
+            let parent = continuationParents[sessionId]
+            // Fingerprint BEFORE parsing: bytes appended mid-parse would
+            // otherwise be recorded as already cached. A pre-parse identity is
+            // at worst stale, which self-heals on the next reconcile.
+            let identity = SessionSummaryStore.statIdentity(for: url, continuationParent: parent)
+            let summary = try await parser.parseMetadata(
+                url: url, sessionId: sessionId, pricingTable: pricingTable, continuationParent: parent
+            )
+            // Deleted meanwhile: applying it would bring the session back.
+            try Task.checkCancellation()
+            // applySummary re-reads state after the await so concurrent
+            // handlers (or a rescan) that completed during the suspension
+            // don't get clobbered.
+            applySummary(summary, projectId: projectId)
+            return (summary, identity)
+        }
     }
 
     /// Write-through to the summary cache. Failures are non-fatal: memory
