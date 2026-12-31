@@ -952,45 +952,11 @@ final class SessionStore {
             let sessionId = url.deletingPathExtension().lastPathComponent
             let projectId = Self.projectId(for: url)
 
-            do {
-                let (summary, identity) = try await parseAndApply(url: url, sessionId: sessionId, projectId: projectId)
-
-                // Give the notification service the session title (subagents
-                // skipped inside) so "your turn" and block banners can show it.
-                self.sessionNotificationService?.noteActivity(
-                    sessionId: summary.id,
-                    isSubagent: summary.isSubagent,
-                    title: summary.title
-                )
-
-                // Transcript activity after a hook event means the user
-                // answered; drop the event so the card leaves the queue.
-                if let event = fleetHookEvents[summary.id],
-                   FleetStateEngine.hookEventIsStale(
-                       event, lastTimestamp: summary.lastTimestamp,
-                       registry: registryEntries.first { $0.sessionId == summary.id }) {
-                    fleetHookEvents[summary.id] = nil
-                }
-                if let start = openWaitStarts[summary.id],
-                   let last = ISO8601.parse(summary.lastTimestamp), last > start {
-                    closeWait(sessionId: summary.id)
-                }
-                if let exit = registryExits[summary.id],
-                   let last = ISO8601.parse(summary.lastTimestamp), last > exit.at {
-                    registryExits[summary.id] = nil
-                }
-                self.scheduleDerivedRefresh()
-                // A brand-new transcript can close a coverage gap (a previously
-                // missing history session now has a file); recompute on create
-                // only — plain updates don't change the known-id set.
-                if case .sessionCreated = change {
-                    await self.recomputeDataCoverage()
-                }
-
-                await writeThrough(summary, url: url, projectId: projectId, identity: identity)
-            } catch {
-                NSLog("[Claudoscope] Watcher: failed to parse session %@ in project %@: %@",
-                      sessionId, projectId, error.localizedDescription)
+            // The parse can wait behind the throttle; a copy cached before
+            // this write must not be served meanwhile.
+            await cache.invalidate(sessionId)
+            await refreshThrottle.request(url.path) { [weak self] in
+                await self?.refreshSession(url: url, sessionId: sessionId, projectId: projectId) ?? .zero
             }
 
             // Invalidate lint cache so next Config Health visit rescans
@@ -1003,6 +969,7 @@ final class SessionStore {
             let sessionId = url.deletingPathExtension().lastPathComponent
             let projectId = Self.projectId(for: url)
 
+            refreshThrottle.cancelPending(url.path)
             await cache.invalidate(sessionId)
             self.removeSummary(projectId: projectId, sessionId: sessionId)
             if let store = summaryStore {
@@ -1039,6 +1006,56 @@ final class SessionStore {
         }
     }
 
+    @ObservationIgnored private let refreshThrottle = TranscriptRefreshThrottle()
+
+    /// Re-parses one changed transcript and applies what follows from it.
+    /// Returns the parse time, which sets how long the throttle rests.
+    private func refreshSession(url: URL, sessionId: String, projectId: String) async -> Duration {
+        do {
+            let isNew = sessionsByProject[projectId]?.contains { $0.id == sessionId } != true
+            let (summary, identity, parseTime) = try await parseAndApply(url: url, sessionId: sessionId, projectId: projectId)
+
+            // Give the notification service the session title (subagents
+            // skipped inside) so "your turn" and block banners can show it.
+            self.sessionNotificationService?.noteActivity(
+                sessionId: summary.id,
+                isSubagent: summary.isSubagent,
+                title: summary.title
+            )
+
+            // Transcript activity after a hook event means the user
+            // answered; drop the event so the card leaves the queue.
+            if let event = fleetHookEvents[summary.id],
+               FleetStateEngine.hookEventIsStale(
+                   event, lastTimestamp: summary.lastTimestamp,
+                   registry: registryEntries.first { $0.sessionId == summary.id }) {
+                fleetHookEvents[summary.id] = nil
+            }
+            if let start = openWaitStarts[summary.id],
+               let last = ISO8601.parse(summary.lastTimestamp), last > start {
+                closeWait(sessionId: summary.id)
+            }
+            if let exit = registryExits[summary.id],
+               let last = ISO8601.parse(summary.lastTimestamp), last > exit.at {
+                registryExits[summary.id] = nil
+            }
+            self.scheduleDerivedRefresh()
+            // A brand-new transcript can close a coverage gap (a previously
+            // missing history session now has a file); recompute for
+            // new ids only — plain updates don't change the known-id set.
+            if isNew {
+                await self.recomputeDataCoverage()
+            }
+
+            await writeThrough(summary, url: url, projectId: projectId, identity: identity)
+            return parseTime
+        } catch {
+            NSLog("[Claudoscope] Watcher: failed to parse session %@ in project %@: %@",
+                  sessionId, projectId, error.localizedDescription)
+            return .zero
+        }
+    }
+
     @ObservationIgnored private var derivedRefreshTask: Task<Void, Never>?
     static let derivedRefreshDelay: Duration = .seconds(1)
 
@@ -1069,24 +1086,24 @@ final class SessionStore {
 
     /// Parses one transcript, against its parent when it is a continued
     /// session, and applies the summary. Returns the pre-parse fingerprint for
-    /// `writeThrough`.
+    /// `writeThrough` and how long the parse ran.
     private func parseAndApply(
         url: URL, sessionId: String, projectId: String
-    ) async throws -> (summary: SessionSummary, identity: SessionSummaryStore.FileIdentity?) {
+    ) async throws -> (summary: SessionSummary, identity: SessionSummaryStore.FileIdentity?, parseTime: Duration) {
         await cache.invalidate(sessionId)
         let parent = continuationParents[sessionId]
         // Fingerprint BEFORE parsing: bytes appended mid-parse would
         // otherwise be recorded as already cached. A pre-parse identity is
         // at worst stale, which self-heals on the next reconcile.
         let identity = SessionSummaryStore.statIdentity(for: url, continuationParent: parent)
-        let summary = try await parser.parseMetadata(
+        let (summary, parseTime) = try await parser.timedParseMetadata(
             url: url, sessionId: sessionId, pricingTable: pricingTable, continuationParent: parent
         )
         // applySummary re-reads state after the await so concurrent
         // handlers (or a rescan) that completed during the suspension
         // don't get clobbered.
         applySummary(summary, projectId: projectId)
-        return (summary, identity)
+        return (summary, identity, parseTime)
     }
 
     /// Write-through to the summary cache. Failures are non-fatal: memory
@@ -1161,7 +1178,7 @@ final class SessionStore {
         let url = transcriptURL(projectId: projectId, sessionId: job.id)
         Task {
             do {
-                let (summary, identity) = try await self.parseAndApply(
+                let (summary, identity, _) = try await self.parseAndApply(
                     url: url, sessionId: job.id, projectId: projectId
                 )
                 await self.writeThrough(summary, url: url, projectId: projectId, identity: identity)
@@ -2054,6 +2071,19 @@ final class SessionStore {
 }
 
 // MARK: - DeltaTracker
+
+private extension SessionParser {
+    /// Timed on the actor, so waiting behind another session's parse doesn't count.
+    func timedParseMetadata(
+        url: URL, sessionId: String, pricingTable: [String: ModelPricing], continuationParent: URL?
+    ) throws -> (summary: SessionSummary, parseTime: Duration) {
+        let start = SuspendingClock.now
+        let summary = try parseMetadata(
+            url: url, sessionId: sessionId, pricingTable: pricingTable, continuationParent: continuationParent
+        )
+        return (summary, SuspendingClock.now - start)
+    }
+}
 
 /// Thread-safe tracker for incremental file reads.
 /// Keeps per-URL offsets so each call returns only new lines since the last read.
